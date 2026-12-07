@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crate">
+<title>Crate (test)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1b130c; color: #f2e8d5; font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+  header { position: sticky; top: 0; z-index: 5; background: rgba(20,14,9,.95); padding: 12px 16px; border-bottom: 1px solid #3a2a1c; display: flex; flex-wrap: wrap; align-items: center; }
+  header > * { margin: 4px 8px 4px 0; }
+  h1 { font-size: 18px; letter-spacing: .3em; margin: 4px 16px 4px 0; }
+  button, select, input { font: inherit; font-size: 14px; border-radius: 8px; border: 1px solid #5a4330; background: #2c2016; color: #f2e8d5; padding: 8px 12px; }
+  button { cursor: pointer; }
+  button.primary { background: #e0612f; border-color: #e0612f; color: #fff; font-weight: 600; }
+  input { width: 260px; max-width: 100%; }
+  #setup { padding: 16px; max-width: 640px; line-height: 1.5; font-size: 15px; }
+  #setup code { background: #2c2016; padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+  #status { padding: 8px 16px; font-size: 13px; color: #f3b35a; min-height: 20px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-gap: 16px; padding: 8px 16px 120px; }
+  .alb { cursor: pointer; }
+  .alb .art { width: 100%; padding-top: 100%; background: #333 center / cover; border-radius: 3px; box-shadow: 0 8px 16px rgba(0,0,0,.5); transition: transform .15s; }
+  .alb:active .art { transform: scale(.96); }
+  .alb.playing .art { outline: 3px solid #e0612f; outline-offset: 3px; }
+  .alb .t { font-size: 13px; font-weight: 600; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .alb .a { font-size: 12px; color: #a8957a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #np { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(20,14,9,.97); border-top: 1px solid #3a2a1c; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: none; align-items: center; }
+  #np.show { display: flex; }
+  #np .img { width: 48px; height: 48px; background: #333 center / cover; border-radius: 3px; flex: none; }
+  #np .txt { flex: 1; min-width: 0; margin: 0 12px; }
+  #np .txt b, #np .txt span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #np .txt span { font-size: 12px; color: #a8957a; }
+  #np button { margin-left: 6px; min-width: 44px; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CRATE</h1>
+  <span id="authBox">
+    <input id="cid" placeholder="Spotify Client ID" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button class="primary" id="connect">Connect Spotify</button>
+  </span>
+  <span id="liveBox" class="hide">
+    <select id="dev"><option>Loading speakers…</option></select>
+    <button id="devRefresh">↻ Speakers</button>
+    <button id="logout">Disconnect</button>
+  </span>
+</header>
+
+<div id="setup">
+  <p><b>One-time setup:</b></p>
+  <ol>
+    <li>Go to <b>developer.spotify.com → Dashboard → Create app</b>. Tick <b>Web API</b>.</li>
+    <li>Add this exact Redirect URI to the app:<br><code id="redir"></code></li>
+    <li>Copy the app's <b>Client ID</b> into the box above and tap <b>Connect Spotify</b>.</li>
+  </ol>
+  <p style="color:#a8957a;font-size:13px">Needs Spotify Premium. Your receiver shows up as a speaker once it's on and has been played to from the Spotify app at least once.</p>
+</div>
+
+<div id="status"></div>
+<div id="grid"></div>
+
+<div id="np">
+  <div class="img" id="npImg"></div>
+  <div class="txt"><b id="npT"></b><span id="npA"></span></div>
+  <button id="prev">⏮</button>
+  <button id="pp">⏯</button>
+  <button id="next">⏭</button>
+</div>
+
+<script>
+(function () {
+  var REDIRECT = location.origin + location.pathname;
+  var SCOPES = 'user-library-read user-read-playback-state user-modify-playback-state';
+  var $ = function (id) { return document.getElementById(id); };
+  var ls = {
+    get: function (k) { try { return JSON.parse(localStorage.getItem('crate.' + k)); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem('crate.' + k, JSON.stringify(v)); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem('crate.' + k); } catch (e) {} }
+  };
+  var albums = [], playing = null;
+
+  function status(msg) { $('status').textContent = msg || ''; }
+  function qs(o) { return Object.keys(o).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(o[k]); }).join('&'); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // ---------- Sign-in (PKCE, no server needed) ----------
+  function rand(n) {
+    var c = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', a = new Uint8Array(n), s = '';
+    crypto.getRandomValues(a);
+    for (var i = 0; i < n; i++) s += c[a[i] % c.length];
+    return s;
+  }
+  function b64url(buf) {
+    var s = '', b = new Uint8Array(buf);
+    for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  async function login() {
+    var cid = $('cid').value.trim();
+    if (!cid) { status('Paste your Client ID first.'); return; }
+    if (!window.crypto || !crypto.subtle) { status('Sign-in needs https (or http://127.0.0.1 on your Mac).'); return; }
+    ls.set('cid', cid);
+    var verifier = rand(64), state = rand(16);
+    ls.set('pkce', { v: verifier, s: state });
+    var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    location.href = 'https://accounts.spotify.com/authorize?' + qs({
+      response_type: 'code', client_id: cid, scope: SCOPES, redirect_uri: REDIRECT,
+      code_challenge_method: 'S256', code_challenge: b64url(digest), state: state
+    });
+  }
+  async function tokenRequest(params) {
+    var r = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: qs(params)
+    });
+    var j = await r.json();
+    if (!r.ok) throw new Error('Sign-in failed: ' + (j.error_description || j.error || r.status));
+    var old = ls.get('tok') || {};
+    var t = { access: j.access_token, refresh: j.refresh_token || old.refresh, exp: Date.now() + j.expires_in * 1000 };
+    ls.set('tok', t);
+    return t;
+  }
+  async function handleRedirect() {
+    var p = {};
+    location.search.replace(/^\?/, '').split('&').forEach(function (kv) {
+      var x = kv.split('='); if (x[0]) p[x[0]] = decodeURIComponent(x[1] || '');
+    });
+    if (!p.code && !p.error) return;
+    history.replaceState(null, '', location.pathname);
+    if (p.error) { status('Spotify sign-in: ' + p.error); return; }
+    var pk = ls.get('pkce');
+    if (!pk || pk.s !== p.state) { status('Sign-in could not be verified — try again.'); return; }
+    ls.del('pkce');
+    await tokenRequest({ grant_type: 'authorization_code', code: p.code, redirect_uri: REDIRECT, client_id: ls.get('cid'), code_verifier: pk.v });
+  }
+  async function accessToken() {
+    var t = ls.get('tok');
+    if (!t) throw new Error('Not connected');
+    if (Date.now() > t.exp - 60000) t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: t.refresh, client_id: ls.get('cid') });
+    return t.access;
+  }
+
+  // ---------- Spotify API ----------
+  async function api(method, path, body) {
+    var url = path.indexOf('http') === 0 ? path : 'https://api.spotify.com/v1' + path;
+    var opt = { method: method, headers: { Authorization: 'Bearer ' + (await accessToken()) } };
+    if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    var r = await fetch(url, opt);
+    var txt = await r.text(), j = null;
+    try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+    if (!r.ok) {
+      var e = new Error((j && j.error && (j.error.message || j.error)) || ('HTTP ' + r.status));
+      e.status = r.status; throw e;
+    }
+    return j;
+  }
+
+  async function loadAlbums() {
+    albums = [];
+    var url = '/me/albums?limit=50';
+    while (url) {
+      var j = await api('GET', url);
+      j.items.forEach(function (it) {
+        var a = it.album;
+        albums.push({
+          uri: a.uri, name: a.name,
+          artist: a.artists.map(function (x) { return x.name; }).join(', '),
+          img: (a.images[1] || a.images[0] || {}).url || ''
+        });
+      });
+      status('Loading your albums… ' + albums.length + ' of ' + j.total);
+      url = j.next;
+    }
+    albums.sort(function (a, b) {
+      return a.artist.replace(/^the /i, '').localeCompare(b.artist.replace(/^the /i, '')) || a.name.localeCompare(b.name);
+    });
+    status(albums.length + ' albums. Tap one to play it on the selected speaker.');
+    renderGrid();
+  }
+
+  function renderGrid() {
+    $('grid').innerHTML = albums.map(function (a, i) {
+      return '<div class="alb' + (playing === a.uri ? ' playing' : '') + '" data-i="' + i + '">' +
+        '<div class="art" style="background-image:url(\'' + a.img + '\')"></div>' +
+        '<div class="t">' + esc(a.name) + '</div><div class="a">' + esc(a.artist) + '</div></div>';
+    }).join('');
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+  async function loadDevices() {
+    var sel = $('dev');
+    var j = await api('GET', '/me/player/devices');
+    var saved = ls.get('dev');
+    if (!j.devices.length) {
+      sel.innerHTML = '<option value="">No speakers found</option>';
+      status('No speakers found. Turn the receiver on, play to it once from the Spotify app, then tap ↻ Speakers.');
+      return;
+    }
+    sel.innerHTML = j.devices.map(function (d) {
+      return '<option value="' + d.id + '">' + esc(d.name) + ' (' + d.type + ')' + (d.is_active ? ' ●' : '') + '</option>';
+    }).join('');
+    var pick = j.devices.filter(function (d) { return saved && (d.id === saved.id || d.name === saved.name); })[0] ||
+               j.devices.filter(function (d) { return /denon|heos|marantz|avr/i.test(d.name); })[0] ||
+               j.devices.filter(function (d) { return d.is_active; })[0] || j.devices[0];
+    sel.value = pick.id;
+    ls.set('dev', { id: pick.id, name: pick.name });
+  }
+
+  async function playAlbum(a) {
+    var id = $('dev').value;
+    if (!id) { status('Pick a speaker first (tap ↻ Speakers).'); return; }
+    status('Starting "' + a.name + '"…');
+    var body = { context_uri: a.uri };
+    try {
+      await api('PUT', '/me/player/play?device_id=' + encodeURIComponent(id), body);
+    } catch (e) {
+      if (e.status !== 404) throw e;
+      // Speaker not active yet: hand playback to it, then try again
+      await api('PUT', '/me/player', { device_ids: [id], play: false });
+      await sleep(1000);
+      await api('PUT', '/me/player/play?device_id=' + encodeURIComponent(id), body);
+    }
+    status('Playing "' + a.name + '"');
+    setTimeout(poll, 1200);
+  }
+
+  // ---------- Now playing ----------
+  var pollTimer, isPlaying = false;
+  async function poll() {
+    clearTimeout(pollTimer);
+    try {
+      var j = await api('GET', '/me/player');
+      if (j && j.item) {
+        isPlaying = j.is_playing;
+        $('np').classList.add('show');
+        $('npT').textContent = (isPlaying ? '▶ ' : '❚❚ ') + j.item.name;
+        $('npA').textContent = j.item.album.name + ' — ' + (j.device ? j.device.name : '');
+        var img = j.item.album.images[2] || j.item.album.images[0];
+        $('npImg').style.backgroundImage = img ? 'url(' + img.url + ')' : '';
+        if (playing !== j.item.album.uri) { playing = j.item.album.uri; renderGrid(); }
+      }
+    } catch (e) {}
+    pollTimer = setTimeout(poll, 5000);
+  }
+  function cmd(method, path) {
+    var id = $('dev').value;
+    return api(method, path + (id ? '?device_id=' + encodeURIComponent(id) : ''))
+      .then(function () { setTimeout(poll, 700); })
+      .catch(function (e) { status('Error: ' + e.message); });
+  }
+
+  // ---------- Wiring ----------
+  $('redir').textContent = REDIRECT;
+  $('cid').value = ls.get('cid') || '';
+  $('connect').onclick = function () { login().catch(function (e) { status(e.message); }); };
+  $('logout').onclick = function () { ls.del('tok'); location.reload(); };
+  $('devRefresh').onclick = function () { loadDevices().catch(function (e) { status('Error: ' + e.message); }); };
+  $('dev').onchange = function () { var o = this.options[this.selectedIndex]; ls.set('dev', { id: this.value, name: o.text.replace(/ \(.*$/, '') }); };
+  $('grid').onclick = function (e) {
+    var el = e.target.closest('.alb');
+    if (el) playAlbum(albums[+el.getAttribute('data-i')]).catch(function (err) { status('Error: ' + err.message + (err.status ? ' (' + err.status + ')' : '')); });
+  };
+  $('pp').onclick = function () { cmd('PUT', isPlaying ? '/me/player/pause' : '/me/player/play'); };
+  $('next').onclick = function () { cmd('POST', '/me/player/next'); };
+  $('prev').onclick = function () { cmd('POST', '/me/player/previous'); };
+
+  (async function start() {
+    try { await handleRedirect(); } catch (e) { status(e.message); }
+    if (!ls.get('tok')) return;
+    $('authBox').classList.add('hide');
+    $('setup').classList.add('hide');
+    $('liveBox').classList.remove('hide');
+    try {
+      await loadDevices().catch(function (e) { status('Speakers: ' + e.message); });
+      await loadAlbums();
+      poll();
+    } catch (e) {
+      status('Error: ' + e.message + (e.status ? ' (' + e.status + ')' : ''));
+    }
+  })();
+})();
+</script>
+</body>
+</html>
