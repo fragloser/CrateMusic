@@ -66,6 +66,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 .room:before { left: -10%; top: -20%; width: 70%; height: 80%; background: radial-gradient(closest-side, rgba(var(--glow),.75), rgba(var(--glow),0)); }
 .room:after { right: -15%; bottom: -25%; width: 70%; height: 80%; background: radial-gradient(closest-side, rgba(var(--glow2),.6), rgba(var(--glow2),0)); }
+/* perf: the same two blobs, blurred once in JS (paintGlow) instead of a live 60px CSS blur the GPU must redo every frame */
+.room.pre:before, .room.pre:after { display: none; }
+.room .gl { position: absolute; opacity: .5; pointer-events: none; display: none; }
+.room.pre .gl { display: block; }
 
 /* ---------- Glass / chrome ---------- */
 .glass {
@@ -135,13 +139,15 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   background: #222 center / cover; border-radius: 2px;
   box-shadow: 0 22px 34px -10px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.06);
   -webkit-backface-visibility: hidden; backface-visibility: hidden;
+  will-change: transform, opacity;
 }
 .sleeve .wrap {   /* shrink-wrap plastic: glare streaks + crinkles */
   position: absolute; top: -1px; left: -1px; right: -1px; bottom: -1px; border-radius: 3px; pointer-events: none;
-  background-repeat: no-repeat; opacity: .55; mix-blend-mode: screen;
+  background-repeat: no-repeat; opacity: .55;   /* perf: no mix-blend-mode — the texture is pure white, so 'screen' == normal blending */
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), inset 0 2px 0 rgba(255,255,255,.3);
 }
-.sleeve .shade { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #000; opacity: 0; border-radius: 2px; }
+/* perf: the darkening veil is its own GPU layer, so fading it never repaints the cover underneath */
+.sleeve .shade { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none; -webkit-transform: translateZ(0); transform: translateZ(0); will-change: opacity; }
 .stk {   /* neon sticker */
   position: absolute; font-family: var(--mono); font-weight: 700; color: #000; padding: .35em .6em; border-radius: 2px;
   font-size: 11px; letter-spacing: .02em; box-shadow: 0 2px 3px rgba(0,0,0,.35); white-space: nowrap; display: none;
@@ -202,7 +208,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 .card:after {  /* paper tooth */
   content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; border-radius: 3px;
-  background-image: var(--grainUrl); background-size: 120px; opacity: .16; mix-blend-mode: multiply;
+  background-image: var(--grainMulUrl); background-size: 120px; opacity: .16;   /* perf: grain pre-multiplied into a black+alpha tile, identical to mix-blend-mode: multiply */
 }
 .card.wiggle { -webkit-animation: wiggle .7s var(--spring); animation: wiggle .7s var(--spring); }
 @-webkit-keyframes wiggle { 30% { -webkit-transform: translateY(-10px) rotate(1deg); } }
@@ -526,7 +532,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .minirow { margin-top: 6px; }
 .mini.on { background: var(--ink); color: var(--acid); }
 .hint { margin-top: 0; }
-.bar { border-radius: 4px; background: rgba(14,14,14,.9); border: 1px solid rgba(241,240,236,.14); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+/* perf: no backdrop blur — the bar is 90% opaque over an already-soft glow, and a live backdrop blur is re-done on every frame */
+.bar { border-radius: 4px; background: rgba(14,14,14,.9); border: 1px solid rgba(241,240,236,.14); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .rec { border-radius: 2px; background: #2a2a2a center / cover; background-image: none; box-shadow: none; }
 .rec.spin { -webkit-animation: none; animation: none; }
 .rec .lbl { display: none; }
@@ -593,10 +600,14 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .iprog { position: absolute; height: 2px; margin: 0; background: rgba(241,240,236,.18); }
 .iprog div { height: 2px; background: var(--acid); width: 0; }
 .itap { position: absolute; right: 24px; top: calc(var(--st) + 24px); margin: 0; font-family: var(--mono); font-size: 10px; color: rgba(241,240,236,.4); }
+
+.searchbar .qstore { width: auto; height: 30px; font-size: 10px; border-radius: 2px; color: var(--cream); white-space: nowrap; align-self: center; }
+.qstore { -webkit-appearance: none; appearance: none; flex: none; height: 30px; padding: 0 10px; margin-right: 6px; border: 1px solid rgba(241,240,236,.28); border-radius: 2px; background: transparent; color: var(--cream); font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+.storesel { -webkit-appearance: none; appearance: none; height: 36px; min-width: 180px; max-width: 60%; padding: 0 30px 0 10px; border: 1px solid var(--ink); border-radius: 2px; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23111'/%3E%3C/svg%3E") no-repeat right 10px center; font-family: var(--mono); font-size: 12px; text-transform: uppercase; color: var(--ink); }
 </style>
 </head>
 <body>
-<div class="room"></div>
+<div class="room" id="room"><canvas class="gl" id="glA"></canvas><canvas class="gl" id="glB"></canvas></div>
 
 <header class="top">
   <div class="brand"><b>CRATE</b><i>REC.</i><small id="libcount"></small></div>
@@ -610,7 +621,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 </header>
 
 <div class="pop" id="sortPop"></div>
-<div class="searchbar glass" id="searchbar"><input id="q" placeholder="Search this crate" autocomplete="off" autocorrect="off" spellcheck="false"><button id="qx" aria-label="Clear">×</button></div>
+<div class="searchbar glass" id="searchbar"><input id="q" placeholder="Search this crate" autocomplete="off" autocorrect="off" spellcheck="false"><button id="qStore" class="qstore">Search Spotify</button><button id="qx" aria-label="Clear" style="border-radius:2px">×</button></div>
 
 <main class="store">
   <section class="zone" id="zone">
@@ -713,19 +724,21 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   <div id="setupLive" class="hide">
     <div class="warn hide" id="scopeWarn">Reconnect once so Crate can use the Record store, your listening history and your playlists.<br><button class="sbtn dark small" id="reconnectBtn" style="margin-top:8px">Reconnect Spotify</button></div>
     <div class="row">
-      <button class="sbtn dark" id="storeBtn">Record store</button>
+      <button class="sbtn dark" id="storeBtn">Find a record</button>
       <button class="sbtn line" id="reloadBtn">Reload my albums</button>
       <button class="sbtn line" id="logoutBtn">Disconnect</button>
     </div>
   </div>
-  <div class="switchrow"><span>Show the album art full screen after 5 seconds untouched (keeps the screen on)</span><button class="sw" id="idleSw"></button></div>
+  <div class="switchrow"><span>Show the album art full screen after 30 seconds untouched (keeps the screen on)</span><button class="sw" id="idleSw"></button></div>
   <div class="switchrow"><span>Record-flip sounds</span><button class="sw" id="sndSw"></button></div>
   <div class="switchrow"><span>Haptic ticks (iPad Safari, where supported)</span><button class="sw" id="hapSw"></button></div>
   <div class="switchrow"><span>Color the room from the album cover</span><button class="sw" id="colSw"></button></div>
   <div class="switchrow"><span>Price-tag stickers on sleeves</span><button class="sw" id="stkSw"></button></div>
   <div class="switchrow" style="display:block">
-    <b style="font-size:14px">Move crates and notes to another device</b>
+    <b style="font-size:14px">Back up or move your crates and notes</b>
     <div class="row" style="margin-top:8px">
+      <button class="sbtn dark small" id="bkSave2">Save backup file</button>
+      <button class="sbtn line small" id="bkLoad2">Load backup file</button>
       <button class="sbtn line small" id="exportBtn">Copy crate code</button>
       <button class="sbtn line small" id="importBtn">Paste crate code</button>
     </div>
@@ -733,7 +746,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     <button class="sbtn dark small hide" id="importGo">Import</button>
   </div>
   <div class="note" id="statsNote"></div>
-  <div class="note">Needs Spotify Premium. Crates, notes and listening history are saved only on this device.</div>
+  <div class="note">Needs Spotify Premium. Crates, notes and listening history are saved only on this device — save a backup file now and then.</div>
 </div></div>
 
 <div class="modal" id="mCrates"><div class="sheet">
@@ -753,6 +766,22 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   <div class="switchrow" style="display:block">
     <input id="newName" placeholder="New crate name, e.g. Sunday morning" maxlength="40">
     <div class="row" style="margin-top:10px"><button class="sbtn dark" id="cNew">+ New crate</button><button class="sbtn acid" id="cFromPl">+ Crate from a playlist</button></div>
+  </div>
+  <div class="switchrow" style="display:block">
+    <b style="font-size:14px">Add records you don't own</b>
+    <div class="note" style="margin:4px 0 8px">Search all of Spotify and drop an album straight into a crate — it doesn't have to be in your library.</div>
+    <button class="sbtn acid" id="cStore">Find a record</button>
+  </div>
+  <div class="switchrow" style="display:block">
+    <b style="font-size:14px">Back up your crates</b>
+    <div class="note" style="margin:4px 0 8px">Crates live on this iPad only. Save a backup file (to Files, iCloud Drive or AirDrop) so they can't get lost, and load it on any device. <span id="bkLast"></span></div>
+    <div class="row">
+      <button class="sbtn dark" id="bkSave">Save backup file</button>
+      <button class="sbtn line" id="bkLoad">Load backup file</button>
+      <button class="sbtn line" id="exportBtn2">Copy crate code</button>
+      <button class="sbtn line" id="importBtn2">Paste crate code</button>
+    </div>
+    <input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" class="hide">
   </div>
   <div class="note">"Play crate" plays every album in order, starting with the record at the front. "Shuffle albums" mixes the album order but keeps each album's songs in order.</div>
 </div></div>
@@ -787,10 +816,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 <div class="modal" id="mStore"><div class="sheet">
   <button class="x" data-close>×</button>
   <h2>Record store</h2>
-  <div class="sub">Find an album on Spotify and add it to your library.</div>
+  <div class="sub">Search all of Spotify. Drop any album into a crate — it doesn't need to be in your library.</div>
   <div class="warn hide" id="storeWarn">The Record store needs one more Spotify permission. <button class="sbtn dark small" id="storeReconnect">Reconnect Spotify</button></div>
   <div class="row" style="flex-wrap:nowrap"><input id="storeQ" placeholder="Album or artist" autocomplete="off" style="margin-top:0"><button class="sbtn dark" id="storeGo" style="margin:0 0 0 8px">Search</button></div>
-  <label class="switchrow" id="storeCrateRow" style="border:0;padding:10px 0 4px"><span>Also add to <b id="storeCrateName"></b></span><button class="sw on" id="storeCrateSw" type="button"></button></label>
+  <div class="switchrow" id="storeCrateRow" style="border:0;padding:10px 0 4px"><span>Add to crate</span><select id="storeCrate" class="storesel"></select></div>
+  <label class="switchrow" style="border:0;padding:4px 0 4px"><span>Also save to my Spotify library</span><button class="sw" id="storeLibSw" type="button"></button></label>
   <div id="storeResults" style="margin-top:8px"></div>
 </div></div>
 
@@ -1022,6 +1052,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
       var g = document.createElement('canvas'); g.width = g.height = 160; var gx = g.getContext('2d'), id = gx.createImageData(160, 160);
       for (var i = 0; i < id.data.length; i += 4) { var v = Math.random() * 255 | 0; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 70 + Math.random() * 120 | 0; }
       gx.putImageData(id, 0, 0); out.grain = g.toDataURL('image/png');
+      // the same grain as black + alpha: drawn normally it gives exactly what the grey tile gives with multiply blending
+      for (i = 0; i < id.data.length; i += 4) { id.data[i + 3] = Math.round(id.data[i + 3] * (255 - id.data[i]) / 255); id.data[i] = id.data[i + 1] = id.data[i + 2] = 0; }
+      gx.clearRect(0, 0, 160, 160); gx.putImageData(id, 0, 0); out.grainMul = g.toDataURL('image/png');
       // shrink-wrap: long soft glare streaks + crinkle flecks along the edges
       var w = document.createElement('canvas'); w.width = w.height = 512; var wx = w.getContext('2d');
       var streak = function (x, y, len, wid, ang, a) {
@@ -1036,7 +1069,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     } catch (e) {}
     return out;
   })();
-  if (TEX.grain) { $('grain').style.backgroundImage = 'url(' + TEX.grain + ')'; document.documentElement.style.setProperty('--grainUrl', 'url(' + TEX.grain + ')'); }
+  if (TEX.grain) { $('grain').style.backgroundImage = 'url(' + TEX.grain + ')'; document.documentElement.style.setProperty('--grainUrl', 'url(' + TEX.grain + ')'); document.documentElement.style.setProperty('--grainMulUrl', 'url(' + (TEX.grainMul || TEX.grain) + ')'); }
   if (TEX.wrap) { $('sWrap').style.backgroundImage = 'url(' + TEX.wrap + ')'; $('sWrap').style.backgroundSize = '260% 260%'; $('sWrap').style.backgroundPosition = '40% 30%'; }
 
   /* =====================================================================
@@ -1188,8 +1221,51 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     var b = c ? boost(c.ar, c.ag, c.ab, 0.3).join(',') : '255,80,120';
     if (c && a === b) b = '255,80,120';
     if (TEX.wrap) { ['iWrap'].forEach(function (id) { $(id).style.backgroundImage = 'url(' + TEX.wrap + ')'; $(id).style.backgroundSize = '240% 240%'; }); }
+    if (a === GLOW.a && b === GLOW.b) return;   // nothing changed: don't restyle the whole page
+    GLOW.a = a; GLOW.b = b;
     document.documentElement.style.setProperty('--glow', a);
     document.documentElement.style.setProperty('--glow2', b);
+    paintGlow();
+  }
+  /* The room's two soft lights. They used to be CSS gradients under a live 60px blur filter, which an old iPad GPU has to
+     re-blur on every frame while the records move. Same picture, made once: gradient -> gaussian blur (sigma 60px) worked
+     out at 1/8 scale on a tiny canvas, which the browser then just stretches. Redone only on resize or colour change. */
+  var GLOW = { a: '120,90,255', b: '255,80,120', maps: {} };
+  function glowMap(w, h, peak) {
+    var key = w + 'x' + h + 'x' + peak; if (GLOW.maps[key]) return GLOW.maps[key];
+    var K = 8, pad = 180, cw = Math.ceil((w + pad * 2) / K), ch = Math.ceil((h + pad * 2) / K), rx = w / 2 / K, ry = h / 2 / K;
+    var f = new Float32Array(cw * ch), t = new Float32Array(cw * ch), x, y, i, q;
+    for (y = 0; y < ch; y++) for (x = 0; x < cw; x++) {
+      var ex = (x + 0.5 - cw / 2) / rx, ey = (y + 0.5 - ch / 2) / ry, r = Math.sqrt(ex * ex + ey * ey);
+      f[y * cw + x] = r < 1 ? peak * (1 - r) : 0;
+    }
+    var sg = 60 / K, R = Math.ceil(sg * 3), kern = [], sum = 0;
+    for (i = -R; i <= R; i++) { q = Math.exp(-i * i / (2 * sg * sg)); kern.push(q); sum += q; }
+    for (i = 0; i < kern.length; i++) kern[i] /= sum;
+    for (y = 0; y < ch; y++) for (x = 0; x < cw; x++) { q = 0; for (i = Math.max(-R, -x); i <= R && x + i < cw; i++) q += f[y * cw + x + i] * kern[i + R]; t[y * cw + x] = q; }
+    for (y = 0; y < ch; y++) for (x = 0; x < cw; x++) { q = 0; for (i = Math.max(-R, -y); i <= R && y + i < ch; i++) q += t[(y + i) * cw + x] * kern[i + R]; f[y * cw + x] = q; }
+    return (GLOW.maps[key] = { cw: cw, ch: ch, K: K, f: f });
+  }
+  function paintGlowOne(cv, rgb, bx, by, w, h, peak, keep) {
+    var m = keep[w + 'x' + h + 'x' + peak] || glowMap(w, h, peak); keep[w + 'x' + h + 'x' + peak] = m;
+    var c = rgb.split(','), cr = +c[0], cg = +c[1], cb = +c[2];
+    cv.width = m.cw; cv.height = m.ch;
+    var cx = cv.getContext('2d'), id = cx.createImageData(m.cw, m.ch), d = id.data, f = m.f;
+    for (var i = 0, p = 0; i < f.length; i++, p += 4) { d[p] = cr; d[p + 1] = cg; d[p + 2] = cb; d[p + 3] = Math.max(0, Math.min(255, Math.floor(f[i] * 255 + Math.random()))); }
+    cx.putImageData(id, 0, 0);
+    var st = cv.style; st.width = (m.cw * m.K) + 'px'; st.height = (m.ch * m.K) + 'px';
+    st.left = Math.round(bx + w / 2 - m.cw * m.K / 2) + 'px'; st.top = Math.round(by + h / 2 - m.ch * m.K / 2) + 'px';
+  }
+  function paintGlow() {
+    var room = $('room');
+    try {
+      var W = room.clientWidth, H = room.clientHeight; if (!W || !H) return;
+      var w = Math.round(W * 0.7), h = Math.round(H * 0.8), keep = {};
+      paintGlowOne($('glA'), GLOW.a, Math.round(-W * 0.1), Math.round(-H * 0.2), w, h, 0.75, keep);
+      paintGlowOne($('glB'), GLOW.b, Math.round(W * 0.45), Math.round(H * 0.45), w, h, 0.6, keep);
+      GLOW.maps = keep;   // only the current size is kept
+      room.classList.add('pre');
+    } catch (e) { room.classList.remove('pre'); }   // fall back to the CSS blur
   }
   // Colored vinyl: a two-tone gradient pressed from the cover's colours, or classic black
   function palette(a) { var c = a && COL[a.uri]; return c && c !== 'x' ? c : null; }
@@ -1333,7 +1409,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   })();
   // Every sleeve gets its own crinkle pattern and (sometimes) a record-store sticker
   function dressSleeve(el, a) {
-    var h = hash(a.uri);
+    var h = hash(a.uri); el._h = h;
     el._wrap.style.backgroundSize = (150 + h % 70) + '% ' + (150 + (h >> 3) % 70) + '%';
     el._wrap.style.backgroundPosition = (h % 100) + '% ' + ((h >> 5) % 100) + '%';
     var st = el._stk, show = stickersOn() && h % 10 < 6;
@@ -1357,6 +1433,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   function layout() {
     var z = $('zone'), side = document.querySelector('.side'), card = $('card');
     var W = window.innerWidth, portrait = window.innerHeight > W;
+    paintGlow();
     if (portrait) { side.style.width = ''; side.style.paddingLeft = ''; side.style.paddingRight = ''; side.style.paddingTop = ''; card.style.height = ''; card.style.width = ''; }
     var h = z.clientHeight; if (!h) return;
     var s, cx, cardW;
@@ -1387,41 +1464,64 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     if (S.station) layoutTT();
     if (idleShown) layoutIdle();
   }
+  /* perf: render() runs on every frame of a drag or snap. It only touches the DOM when a value really changed
+     (each sleeve remembers what it was last given), so a frame costs a handful of transform/opacity updates that
+     the GPU can apply without repainting any cover. */
+  var TFP = 'transform' in document.documentElement.style ? 'transform' : 'webkitTransform';
+  function r2(x) { return Math.round(x * 100) / 100; }
+  function hideSleeve(el) { if (el._on !== false) { el._on = false; el.style.display = 'none'; } }
   function render() {
-    var n = S.order.length, P = S.pos, base = Math.floor(P), s = L.S, used = {};
+    var n = S.order.length, P = S.pos, base = Math.floor(P), front = Math.round(P), s = L.S, used = {};
     var playingUri = S.pb && S.pb.albumUri;
     for (var j = base - BEHIND; j < base - BEHIND + POOL; j++) {
       if (j < 0 || j >= n) continue;
       var k = ((j % POOL) + POOL) % POOL, el = sleeves[k], a = S.order[j]; used[k] = 1;
       var d = j - P;
-      if (d < -BEHIND - 0.05 || d > 8) { el.style.display = 'none'; continue; }
+      if (d < -BEHIND - 0.05 || d > 8) { hideSleeve(el); continue; }
       if (el._uri !== a.uri) { el._uri = a.uri; el.style.backgroundImage = a.img ? 'url("' + a.img + '")' : ''; dressSleeve(el, a); }
       el._j = j;
-      el.classList.toggle('playing', a.uri === playingUri);
-      el.classList.toggle('deck', a.uri === S.deck);
+      var pl = a.uri === playingUri, dk = a.uri === S.deck;
+      if (el._pl !== pl) { el._pl = pl; el.classList.toggle('playing', pl); }
+      if (el._dk !== dk) { el._dk = dk; el.classList.toggle('deck', dk); }
       var tf, z, op = 1, sh = 0;
-      var clip = '';
       if (d < 0) {
         var t = Math.min(1, -d);
-        tf = 'translate3d(0,' + (t * s * 0.03) + 'px,' + (t * s * 0.06) + 'px) rotateX(' + (5 - t * 70) + 'deg)';
+        tf = 'translate3d(0,' + r2(t * s * 0.03) + 'px,' + r2(t * s * 0.06) + 'px) rotateX(' + r2(5 - t * 70) + 'deg)';
         z = 120;
         op = t < 0.5 ? 1 : Math.max(0, 1 - (t - 0.5) / 0.5);
       } else {
-        var dd = Math.min(d, 8), hv = hash(a.uri), m = Math.min(1, dd);
+        var dd = Math.min(d, 8), hv = el._h, m = Math.min(1, dd);
         var rz = ((hv % 7) - 3) * 0.35 * m, tx = ((hv % 5) - 2) * s * 0.006 * m;
-        tf = 'translate3d(' + tx + 'px,' + (-dd * s * 0.045) + 'px,' + (-dd * s * 0.11) + 'px) rotateX(' + (5 * Math.min(1, dd) + dd * 0.8) + 'deg) rotateZ(' + rz + 'deg)';
-        z = 100 - Math.round(dd * 10);
-        sh = Math.min(0.78, dd * 0.13);
+        tf = 'translate3d(' + r2(tx) + 'px,' + r2(-dd * s * 0.045) + 'px,' + r2(-dd * s * 0.11) + 'px) rotateX(' + r2(5 * m + dd * 0.8) + 'deg) rotateZ(' + r2(rz) + 'deg)';
+        // stacking order only: front record = 100, the ones behind count down. Changes once per record passed, not every frame.
+        z = 100 - (j - front);
+        sh = Math.round(Math.min(0.78, dd * 0.13) * 500) / 500;
         op = dd > 6.5 ? Math.max(0, 1 - (dd - 6.5) / 1.5) : 1;
       }
-      setTransform(el, tf); el.style.zIndex = z; el.style.opacity = op; el._shade.style.opacity = sh; el.style.display = 'block';
-      if (el._clip !== clip) { el._clip = clip; el.style.webkitClipPath = clip; el.style.clipPath = clip; }
+      op = Math.round(op * 200) / 200;
+      if (el._tf !== tf) { el._tf = tf; el.style[TFP] = tf; }
+      if (el._z !== z) { el._z = z; el.style.zIndex = z; }
+      if (el._op !== op) { el._op = op; el.style.opacity = op; }
+      if (el._sh !== sh) { el._sh = sh; el._shade.style.opacity = sh; }
+      if (el._on !== true) { el._on = true; el.style.display = 'block'; }
     }
-    for (var q = 0; q < POOL; q++) if (!used[q]) sleeves[q].style.display = 'none';
+    for (var q = 0; q < POOL; q++) if (!used[q]) hideSleeve(sleeves[q]);
+  }
+  // perf: fetch + decode the covers that are about to slide into view, so they don't hitch or pop in mid-swipe
+  var PRE = {}, preQ = [];
+  function preloadAround(i) {
+    for (var j = i - 4; j <= i + 14; j++) {
+      if (j >= i - 1 && j <= i + 8) continue;   // already on screen
+      var a = S.order[j]; if (!a || !a.img || PRE[a.img]) continue;
+      var im = new Image(); im.src = a.img;
+      if (im.decode) { try { im.decode().then(function () {}, function () {}); } catch (e) {} }
+      PRE[a.img] = im; preQ.push(a.img);
+      if (preQ.length > 28) delete PRE[preQ.shift()];
+    }
   }
   function afterMove(force) {
     var i = clamp(Math.round(S.pos), 0, Math.max(0, S.order.length - 1));
-    if (i !== S.idx || force) { if (!force) sndFlip(); S.idx = i; updateCard(); railActive(); }
+    if (i !== S.idx || force) { if (!force) sndFlip(); S.idx = i; updateCard(); railActive(); preloadAround(i); }
     render();
   }
   function updateCard() {
@@ -1429,7 +1529,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     var pad = function (x) { return ('00' + x).slice(-3); };
     if (!a) { $('cTitle').textContent = '—'; $('cArtist').textContent = ''; $('cMeta').textContent = ''; $('cDust').textContent = ''; $('cYear').textContent = '—'; $('cNo').textContent = '000'; $('cOf').textContent = '/ 000'; $('postit').classList.add('hide'); return; }
     $('cNo').textContent = pad(S.idx + 1); $('cOf').textContent = '/ ' + pad(S.order.length);
-    $('cFmt').textContent = EXTRA[a.uri] && !S.all.some(function (x) { return x.uri === a.uri; }) ? 'FROM PLAYLIST' : (a.n && a.n <= 6 ? 'EP' : 'LP');
+    $('cFmt').textContent = EXTRA[a.uri] && !S.all.some(function (x) { return x.uri === a.uri; }) ? (EXTRA[a.uri].store ? 'NOT IN LIBRARY' : 'FROM PLAYLIST') : (a.n && a.n <= 6 ? 'EP' : 'LP');
     $('cTitle').textContent = a.name;
     $('cArtist').textContent = a.artist;
     $('cYear').textContent = a.year || '—';
@@ -1462,7 +1562,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     }
     anim = requestAnimationFrame(step);
   }
-  var drag = null;
+  var drag = null, moveRaf = 0;
+  // perf: finger/mouse events can arrive faster than the screen refreshes — draw at most once per frame
+  function queueMove() { if (!moveRaf) moveRaf = requestAnimationFrame(function () { moveRaf = 0; afterMove(); }); }
+  function flushMove() { if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; afterMove(); } }
   bindPress($('zone'), {
     start: function (x, y, e) {
       if (closest(e.target, '.rail') || !S.order.length) return false;
@@ -1477,11 +1580,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }
       if (!drag.axis) { if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return; drag.axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x'; drag.moved = true; }
       var step = L.S * 0.26, p = drag.p0 + (drag.axis === 'y' ? dy : -dx) / step, max = S.order.length - 1;
       if (p < 0) p *= 0.35; if (p > max) p = max + (p - max) * 0.35;
-      S.pos = p; afterMove();
+      S.pos = p; queueMove();
       drag.s.push([performance.now(), p]); if (drag.s.length > 6) drag.s.shift();
     },
     end: function () {
       if (!drag) return; var d = drag; drag = null;
+      flushMove();
       if (!d.moved) {
         if (d.tapJ != null) { if (d.tapJ === S.idx) openStation(S.order[S.idx], true); else animateTo(d.tapJ); }
         return;
@@ -1494,7 +1598,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   $('zone').addEventListener('wheel', function (e) {
     if (!S.order.length) return; e.preventDefault();
     if (anim) { cancelAnimationFrame(anim); anim = null; }
-    S.pos = clamp(S.pos + e.deltaY / 160, 0, S.order.length - 1); afterMove();
+    S.pos = clamp(S.pos + e.deltaY / 160, 0, S.order.length - 1); queueMove();
     clearTimeout(wheelT); wheelT = setTimeout(function () { animateTo(Math.round(S.pos), 200); }, 120);
   }, { passive: false });
   var railRects = null, bubbleT;
@@ -1785,7 +1889,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     $('ttPos').textContent = (curCrate() ? curCrate().name : 'All records') + (i >= 0 ? ' · ' + (i + 1) + ' / ' + S.order.length : '');
     var v = $('ttview'); v.classList.add('show'); layoutTT(); void v.offsetWidth; v.classList.add('in');
     renderStation(); poke();
-    if (play) playAlbum(a);
+    if (play) {
+      // Picking the record that's already on just carries on (and un-pauses it); only a different record starts over
+      if (here()) { if (!S.pb.playing) togglePlatter(); }
+      else playAlbum(a);
+    }
     var ready = stationSession() ? Promise.resolve() : newSession(a).then(function (ns) { if (!S.session || S.session.album.uri !== a.uri) S.stationSess = ns; });
     ready.then(function () { if (S.station === a) { renderTracks(); renderStation(); liner(a); } }).catch(showErr);
   }
@@ -1877,7 +1985,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
      Display: the album art, full screen, after 5 s untouched. Tap to adjust.
      ===================================================================== */
   var idleOn = toggleSwitch('idleSw', 'idle', true, function () { poke(); }), idleT = null, idleShown = false, idleTick = null, lastBig = null;
-  function poke() { clearTimeout(idleT); if (idleOn() && !idleShown) idleT = setTimeout(goIdle, 5000); }
+  function poke() { clearTimeout(idleT); if (idleOn() && !idleShown) idleT = setTimeout(goIdle, 30000); }
   function idleBlocked() {
     return !S.pb || !S.pb.playing || drag || document.querySelector('.modal.show') || $('picker').classList.contains('show') ||
       (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
@@ -2156,16 +2264,31 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   /* =====================================================================
      Record store (search Spotify, save to library)
      ===================================================================== */
-  function openStore() {
+  function openStore(q) {
     $('mSetup').classList.remove('show');
     var ok = hasScope('user-library-modify');
     $('storeWarn').classList.toggle('hide', ok);
-    var c = curCrate(); $('storeCrateRow').classList.toggle('hide', !c); if (c) $('storeCrateName').textContent = c.name;
+    $('mCrates').classList.remove('show');
+    var c = curCrate(), sel = $('storeCrate');
+    sel.innerHTML = '<option value="">— none, just my library —</option>' + S.crates.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '<option value="__new">+ New crate…</option>';
+    sel.value = c ? c.id : (S.crates[0] ? S.crates[0].id : '');
+    if (!S.crates.length) $('storeLibSw').classList.add('on');
+    if (typeof q === 'string' && q) $('storeQ').value = q;
     $('mStore').classList.add('show'); setTimeout(function () { $('storeQ').focus(); }, 300);
+    if (typeof q === 'string' && q) storeSearch();
   }
-  $('storeBtn').onclick = openStore;
+  $('storeBtn').onclick = function () { openStore(); };
+  $('cStore').onclick = function () { openStore(); };
+  $('qStore').onclick = function () { var q = $('q').value.trim(); openStore(q); };
+  $('storeCrate').onchange = function () {
+    if (this.value !== '__new') return;
+    var n = (prompt('Name the new crate') || '').trim().slice(0, 40);
+    if (!n) { this.value = ''; return; }
+    var c = { id: 'c' + Date.now(), name: n, uris: [] }; S.crates.push(c); saveCrates();
+    var o = document.createElement('option'); o.value = c.id; o.textContent = n; this.insertBefore(o, this.lastChild); this.value = c.id;
+  };
+  $('storeLibSw').onclick = function () { this.classList.toggle('on'); };
   $('storeReconnect').onclick = function () { login().catch(function (e) { toast(e.message); }); };
-  $('storeCrateSw').onclick = function () { this.classList.toggle('on'); };
   var storeHits = [];
   async function storeSearch() {
     var q = $('storeQ').value.trim(); if (!q) return;
@@ -2174,9 +2297,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
       var j = await api('GET', '/search?' + qs({ q: q, type: 'album', limit: 10 }));
       storeHits = (j.albums && j.albums.items || []).filter(Boolean);
       $('storeResults').innerHTML = storeHits.length ? storeHits.map(function (a, i) {
-        var imgs = a.images || [], have = !!albumByUri(a.uri);
+        var imgs = a.images || [], have = S.all.some(function (x) { return x.uri === a.uri; });
         return '<div class="dev"><div class="th" style="background-image:url(\'' + ((imgs[1] || imgs[0] || {}).url || '') + '\')"></div><div class="grow"><b>' + esc(a.name) + '</b><small>' + esc((a.artists || []).map(function (x) { return x.name; }).join(', ')) + ' · ' + (a.release_date || '').slice(0, 4) + ' · ' + (a.album_type || 'album') + '</small></div>' +
-          (have ? '<span class="tag">In your library</span>' : '<button class="sbtn dark small" data-i="' + i + '">+ Add</button>') + '</div>';
+          (have ? '<span class="tag">In your library</span> ' : '') + '<button class="sbtn dark small" data-i="' + i + '">+ Add</button></div>';
       }).join('') : '<div class="note">No albums found. Try fewer words.</div>';
     } catch (e) { $('storeResults').innerHTML = ''; showErr(e); }
   }
@@ -2185,14 +2308,18 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   $('storeResults').onclick = async function (e) {
     var b = closest(e.target, 'button[data-i]'); if (!b) return;
     var a = storeHits[+b.getAttribute('data-i')];
-    if (!hasScope('user-library-modify')) { $('storeWarn').classList.remove('hide'); return; }
+    var cid = $('storeCrate').value, c = S.crates.filter(function (x) { return x.id === cid; })[0];
+    var toLib = $('storeLibSw').classList.contains('on'), inLib = S.all.some(function (x) { return x.uri === a.uri; });
+    if (!c && !toLib) { toast('Pick a crate, or turn on "Also save to my Spotify library".'); return; }
+    if (toLib && !inLib && !hasScope('user-library-modify')) { $('storeWarn').classList.remove('hide'); return; }
     b.textContent = 'Adding…'; b.disabled = true;
     try {
-      await api('PUT', '/me/library?' + qs({ uris: a.uri }));
-      var al = mapAlbum(a, new Date().toISOString());
-      S.all.unshift(al); saveLib();
-      var c = curCrate(); if (c && $('storeCrateSw').classList.contains('on') && c.uris.indexOf(a.uri) < 0) { c.uris.push(a.uri); saveCrates(); }
-      b.outerHTML = '<span class="tag">Added ✓</span>'; haptic(); sndFlip();
+      var al = mapAlbum(a, new Date().toISOString()), where = [];
+      if (toLib && !inLib) { await api('PUT', '/me/library?' + qs({ uris: a.uri })); S.all.unshift(al); saveLib(); delete EXTRA[a.uri]; where.push('library'); }
+      else if (!inLib && !EXTRA[a.uri]) { al.store = 1; EXTRA[a.uri] = al; }
+      ls.set('extra', EXTRA);
+      if (c) { if (c.uris.indexOf(a.uri) < 0) c.uris.push(a.uri); saveCrates(); where.unshift(c.name); }
+      b.outerHTML = '<span class="tag">Added to ' + esc(where.join(' + ')) + ' ✓</span>'; haptic(); sndFlip();
       buildOrder(); loadGenres(); loadColors();
     } catch (err) { b.textContent = '+ Add'; b.disabled = false; showErr(err); }
   };
@@ -2200,10 +2327,72 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   /* =====================================================================
      Crate code (move crates + notes between devices)
      ===================================================================== */
+  function backupData() {
+    var extras = {};   // albums in crates that aren't in your library travel with the backup
+    S.crates.forEach(function (c) { c.uris.forEach(function (u) { if (EXTRA[u]) extras[u] = EXTRA[u]; }); });
+    return { app: 'crate', v: 2, saved: new Date().toISOString(), crates: S.crates, notes: S.notes, extra: extras, deck: ls.get('deck', null) };
+  }
+  function restoreData(data) {
+    var added = 0;
+    if (!data || !data.crates) throw new Error('not a crate backup');
+    Object.keys(data.extra || {}).forEach(function (u) { if (!albumByUri(u)) EXTRA[u] = data.extra[u]; });
+    ls.set('extra', EXTRA);
+    (data.crates || []).forEach(function (c) {
+      var ex = S.crates.filter(function (x) { return x.name === c.name; })[0];
+      if (ex) ex.uris = c.uris; else { S.crates.push({ id: 'c' + Date.now() + Math.floor(Math.random() * 1000), name: c.name, uris: c.uris, pl: c.pl }); added++; }
+    });
+    Object.keys(data.notes || {}).forEach(function (u) { S.notes[u] = data.notes[u]; });
+    saveCrates(); ls.set('notes', S.notes); buildOrder();
+    if (S.all.length) { loadGenres(); loadColors(); }
+    if ($('mCrates').classList.contains('show')) openCrates();
+    toast('Loaded ' + (data.crates || []).length + ' crates (' + added + ' new) and ' + Object.keys(data.notes || {}).length + ' notes.');
+  }
+  function markBackedUp() { ls.set('backupAt', Date.now()); showBackupAge(); }
+  function showBackupAge() {
+    var t = ls.get('backupAt', 0), el = $('bkLast'); if (!el) return;
+    el.textContent = t ? 'Last backup: ' + new Date(t).toLocaleDateString() + '.' : 'No backup saved yet.';
+  }
+  function saveBackup() {
+    var json = JSON.stringify(backupData(), null, 1), d = new Date();
+    var name = 'Crate backup ' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.json';
+    var blob = new Blob([json], { type: 'application/json' }), file = null;
+    try { file = new File([blob], name, { type: 'application/json' }); } catch (e) { }
+    // On the iPad this opens the share sheet: "Save to Files", AirDrop, Mail…
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: name }).then(function () { markBackedUp(); toast('Backup saved.'); }, function (e) { if (!e || e.name !== 'AbortError') downloadBlob(blob, name); });
+    } else downloadBlob(blob, name);
+  }
+  function downloadBlob(blob, name) {
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
+    markBackedUp(); toast('Backup file saved: ' + name);
+  }
+  function loadBackup() { var f = $('bkFile'); f.value = ''; f.click(); }
+  $('bkFile').onchange = function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var txt = String(r.result).trim();
+        var data = /^CRATE1:/.test(txt) ? JSON.parse(decodeURIComponent(escape(atob(txt.replace(/^CRATE1:/, ''))))) : JSON.parse(txt);
+        restoreData(data); $('mSetup').classList.remove('show');
+      } catch (e) { toast('That file isn\'t a Crate backup.'); }
+    };
+    r.readAsText(f);
+  };
+  $('bkSave').onclick = saveBackup; $('bkSave2').onclick = saveBackup;
+  $('bkLoad').onclick = loadBackup; $('bkLoad2').onclick = loadBackup;
+  $('exportBtn2').onclick = function () { $('mCrates').classList.remove('show'); $('setBtn').click(); setTimeout(function () { $('exportBtn').click(); }, 350); };
+  $('importBtn2').onclick = function () { $('mCrates').classList.remove('show'); $('setBtn').click(); setTimeout(function () { $('importBtn').click(); }, 350); };
+  showBackupAge();
+  // ask Safari to keep this app's storage (it won't clear it to save space)
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+
   $('exportBtn').onclick = function () {
-    var code = 'CRATE1:' + btoa(unescape(encodeURIComponent(JSON.stringify({ crates: S.crates, notes: S.notes }))));
+    var code = 'CRATE1:' + btoa(unescape(encodeURIComponent(JSON.stringify(backupData()))));
     var box = $('syncBox'); box.classList.remove('hide'); $('importGo').classList.add('hide'); box.value = code; box.select();
-    var done = function () { toast('Crate code copied — paste it into Crate on your other device (⋯ → Paste crate code).'); };
+    var done = function () { markBackedUp(); toast('Crate code copied — paste it into Crate on your other device (Crates → Paste crate code).'); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () { try { document.execCommand('copy'); done(); } catch (e) { toast('Select the code and copy it.'); } });
     else { try { document.execCommand('copy'); done(); } catch (e) { toast('Select the code and copy it.'); } }
   };
@@ -2211,15 +2400,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   $('importGo').onclick = function () {
     try {
       var raw = $('syncBox').value.trim().replace(/^CRATE1:/, '');
-      var data = JSON.parse(decodeURIComponent(escape(atob(raw)))), added = 0;
-      (data.crates || []).forEach(function (c) {
-        var ex = S.crates.filter(function (x) { return x.name === c.name; })[0];
-        if (ex) ex.uris = c.uris; else { S.crates.push({ id: 'c' + Date.now() + Math.floor(Math.random() * 1000), name: c.name, uris: c.uris }); added++; }
-      });
-      Object.keys(data.notes || {}).forEach(function (u) { S.notes[u] = data.notes[u]; });
-      saveCrates(); ls.set('notes', S.notes); buildOrder();
+      var data = JSON.parse(decodeURIComponent(escape(atob(raw))));
+      restoreData(data);
       $('syncBox').classList.add('hide'); $('importGo').classList.add('hide');
-      toast('Imported ' + (data.crates || []).length + ' crates (' + added + ' new) and ' + Object.keys(data.notes || {}).length + ' notes.');
     } catch (e) { toast('That code didn\'t work — copy the whole thing, starting with CRATE1:'); }
   };
 
