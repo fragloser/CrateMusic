@@ -2031,11 +2031,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     $('iProg').style.width = (f * 100) + '%';
     $('iTime').textContent = p.duration ? fmt(curProgress()) + ' / ' + fmt(p.duration) : '';
   }
-  // any sign you're using it restarts the 30 s: taps, drags, scrolling lists, typing, trackpad pointer moves
+  // any sign you're using it restarts the 30 s: taps, drags, scrolling lists, typing
+  // (no mouse/pointer-move listeners: on iPad they can stop a tap from focusing a text box)
   var lastPoke = 0;
   function activity() { var t = Date.now(); if (t - lastPoke < 400) return; lastPoke = t; poke(); }
-  ['touchstart', 'mousedown', 'keydown', 'wheel', 'pointerdown'].forEach(function (ev) { document.addEventListener(ev, poke, true); });
-  ['touchmove', 'pointermove', 'mousemove', 'scroll', 'input'].forEach(function (ev) { document.addEventListener(ev, activity, { capture: true, passive: true }); });
+  ['touchstart', 'mousedown', 'keydown', 'wheel'].forEach(function (ev) { document.addEventListener(ev, poke, true); });
+  ['touchmove', 'scroll', 'input'].forEach(function (ev) { document.addEventListener(ev, activity, { capture: true, passive: true }); });
   function idleTap(e) { e.preventDefault(); e.stopPropagation(); wake(true); }
   $('idle').addEventListener('touchstart', idleTap, { passive: false });
   $('idle').addEventListener('mousedown', idleTap);
