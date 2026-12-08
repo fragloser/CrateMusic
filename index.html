@@ -718,7 +718,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   <div id="setupSteps">
     <ol>
       <li>In your Spotify developer app, make sure this exact Redirect URI is saved:<br><code id="redir"></code></li>
-      <li>Paste the app's Client ID:<input id="cid" placeholder="Client ID" autocapitalize="off" autocorrect="off" spellcheck="false"></li>
+      <li>Copy the app's Client ID, then tap Paste:<div class="row" style="flex-wrap:nowrap;margin-top:6px"><input id="cid" placeholder="Client ID" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:0"><button class="sbtn dark" id="cidPaste" type="button" style="margin:0 0 0 8px">Paste</button></div></li>
     </ol>
     <button class="sbtn dark" id="connectBtn">Connect Spotify</button>
   </div>
@@ -2445,6 +2445,22 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   for (var c = 0; c < closers.length; c++) closers[c].onclick = function () { closest(this, '.modal').classList.remove('show'); poke(); };
   var modals = document.querySelectorAll('.modal');
   for (var m = 0; m < modals.length; m++) modals[m].addEventListener('click', function (e) { if (e.target === this) { this.classList.remove('show'); poke(); } });
+  // Home Screen web apps on iPad sometimes won't show the keyboard, so the Client ID can come straight from the clipboard
+  function carryCid() {
+    var c = ls.get('cid', ''), standalone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (c && !standalone && !/[?&](code|error)=/.test(location.search) && location.search.indexOf('cid=' + c) < 0) history.replaceState(null, '', location.pathname + '?cid=' + c);
+  }
+  function setCid(t) {
+    t = (t || '').trim(); if (!t) return;
+    if (!/^[0-9a-f]{32}$/i.test(t)) { toast('That doesn\'t look like a Client ID — it\'s 32 letters and numbers.'); return; }
+    $('cid').value = t; ls.set('cid', t); carryCid(); toast('Client ID added — now tap Connect Spotify.');
+  }
+  $('cid').addEventListener('change', function () { if (/^[0-9a-f]{32}$/i.test(this.value.trim())) { ls.set('cid', this.value.trim()); carryCid(); } });
+  $('cidPaste').onclick = function () {
+    var ask = function () { setCid(window.prompt('Paste your Spotify Client ID', $('cid').value || '')); };
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) { if (/^[0-9a-f]{32}$/i.test((t || '').trim())) setCid(t); else ask(); }, ask);
+    else ask();
+  };
   $('connectBtn').onclick = function () { login().catch(function (e) { toast(e.message); }); };
   $('reconnectBtn').onclick = $('connectBtn').onclick;
   $('logoutBtn').onclick = function () { ls.del('tok'); ls.del('lib'); location.reload(); };
@@ -2469,7 +2485,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
      ===================================================================== */
   (async function start() {
     $('redir').textContent = REDIRECT;
+    // A Client ID can ride along in the address (?cid=…), so a Home Screen copy added from Safari already has it
+    var qcid = (location.search.match(/[?&]cid=([0-9a-f]{32})/i) || [])[1];
+    if (qcid) ls.set('cid', qcid);
     $('cid').value = ls.get('cid', '');
+    carryCid();
     if (S.dev) $('spkName').textContent = S.dev.name;
     renderVol(); renderBar(); layout();
     try { await handleRedirect(); } catch (e) { toast(e.message); }
