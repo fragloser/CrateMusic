@@ -525,7 +525,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .pop { border-radius: 2px; }
 .pop button { border-radius: 2px; font-family: var(--mono); font-size: 12px; text-transform: uppercase; }
 .searchbar { border-radius: 2px; background: rgba(14,14,14,.92); border: 1px solid rgba(241,240,236,.28); }
-.card { display: flex; flex-direction: column; border-radius: 2px; }
+.card { display: flex; flex-direction: column; border-radius: 2px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+@media (orientation: landscape) { .side { padding-bottom: 0; overflow: visible; } }
 .card .cfoot { margin-top: auto; padding-top: 14px; position: relative; z-index: 1; }
 .cbtn { margin-top: 0; height: 48px; padding: 0; border-radius: 2px; background: var(--acid); color: #000; border: 1px solid var(--ink); }
 .mini { height: 40px; padding: 0; border-radius: 2px; border-width: 1px; }
@@ -2030,7 +2031,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     $('iProg').style.width = (f * 100) + '%';
     $('iTime').textContent = p.duration ? fmt(curProgress()) + ' / ' + fmt(p.duration) : '';
   }
-  ['touchstart', 'mousedown', 'keydown', 'wheel'].forEach(function (ev) { document.addEventListener(ev, poke, true); });
+  // any sign you're using it restarts the 30 s: taps, drags, scrolling lists, typing, trackpad pointer moves
+  var lastPoke = 0;
+  function activity() { var t = Date.now(); if (t - lastPoke < 400) return; lastPoke = t; poke(); }
+  ['touchstart', 'mousedown', 'keydown', 'wheel', 'pointerdown'].forEach(function (ev) { document.addEventListener(ev, poke, true); });
+  ['touchmove', 'pointermove', 'mousemove', 'scroll', 'input'].forEach(function (ev) { document.addEventListener(ev, activity, { capture: true, passive: true }); });
   function idleTap(e) { e.preventDefault(); e.stopPropagation(); wake(true); }
   $('idle').addEventListener('touchstart', idleTap, { passive: false });
   $('idle').addEventListener('mousedown', idleTap);
@@ -2111,19 +2116,24 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     var c = curCrate(); if (!c) { openCrates(); return; }
     if (!S.all.length) { toast('Your albums haven\'t loaded yet.'); return; }
     pickSet = {}; c.uris.forEach(function (u) { pickSet[u] = 1; });
+    pickTop = c.uris.slice();   // albums already in the crate go first; they stay put while you uncheck
     $('pTitle').textContent = c.name.toUpperCase();
     renderPicker(); $('picker').classList.add('show'); $('pgrid').scrollTop = 0;
   }
+  var pickTop = [];
   function pickGroups() {
-    var groups = {};
+    var groups = {}, top = {}, topItems = [];
+    pickTop.forEach(function (u) { var a = albumByUri(u); if (a && !top[u]) { top[u] = 1; topItems.push(a); } });
     var c = curCrate(), pool = S.all.slice(), inLib = {};
     S.all.forEach(function (a) { inLib[a.uri] = 1; });
     if (c) c.uris.forEach(function (u) { if (!inLib[u] && EXTRA[u]) pool.push(EXTRA[u]); });
-    pool.forEach(function (a) { var g = inLib[a.uri] ? genreOf(a) : 'From the playlist'; (groups[g] = groups[g] || []).push(a); });
+    pool.forEach(function (a) { if (top[a.uri]) return; var g = inLib[a.uri] ? genreOf(a) : 'From the playlist'; (groups[g] = groups[g] || []).push(a); });
     var rank = function (n) { return n === 'From the playlist' ? -1 : n === '…' ? 3 : n === 'Unsorted' ? 2 : n === 'Other' ? 1 : 0; };
-    return Object.keys(groups).sort(function (x, y) { return rank(x) - rank(y) || x.localeCompare(y); }).map(function (n) {
+    var out = Object.keys(groups).sort(function (x, y) { return rank(x) - rank(y) || x.localeCompare(y); }).map(function (n) {
       return { name: n === '…' ? 'Still looking up' : n, items: groups[n].sort(function (x, y) { return artKey(x.artist).localeCompare(artKey(y.artist)) || x.name.localeCompare(y.name); }) };
     });
+    if (topItems.length) out.unshift({ name: 'In this crate', items: topItems.sort(function (x, y) { return artKey(x.artist).localeCompare(artKey(y.artist)) || x.name.localeCompare(y.name); }) });
+    return out;
   }
   function renderPicker() {
     var keep = $('pgrid').scrollTop, groups = pickGroups(); pickGroupsLast = groups;
@@ -2448,7 +2458,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     else if (e.key === 'Enter') openStation(S.order[S.idx], true);
   });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { poll(); if (idleShown) renderIdle(); } else if (logDirty) { ls.set('log', S.log); logDirty = false; } });
-  var rsT; window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(layout, 80); });
+  var rsT, rsT2; window.addEventListener('resize', function () { clearTimeout(rsT); clearTimeout(rsT2); rsT = setTimeout(layout, 80); rsT2 = setTimeout(layout, 500); });
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 300); });
+  // the iPad can resize the record area without a window resize (screen insets arriving late), so watch it directly
+  if (window.ResizeObserver) new ResizeObserver(function () { clearTimeout(rsT); rsT = setTimeout(layout, 50); }).observe($('zone'));
 
   /* =====================================================================
      Start
