@@ -656,6 +656,10 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
 .seg button:first-child { border-left: 0; }
 .seg button.on { background: var(--ink); color: var(--acid); }
 .sheet textarea.aitext { display: block; height: 300px; font: 12px/1.55 var(--mono); resize: none; }
+body.digging #labelBtn { display: none; }
+.tsel { -webkit-appearance: none; appearance: none; height: 34px; max-width: 220px; padding: 0 28px 0 12px; border: 1px solid rgba(241,240,236,.28); border-radius: 2px; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23f1f0ec'/%3E%3C/svg%3E") no-repeat right 10px center; color: var(--cream); font: 400 11px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; text-overflow: ellipsis; }
+.tsel option { color: #111; }
+.bretry { padding: 18px 0; display: flex; align-items: center; gap: 14px; border-top: 1px solid rgba(241,240,236,.14); font-family: var(--mono); font-size: 11px; color: var(--cream); text-transform: uppercase; line-height: 1.5; }
 .newtag { font-family: var(--mono); font-size: 10px; background: var(--ink); color: var(--acid); padding: 3px 6px; }
 </style>
 </head>
@@ -709,6 +713,7 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
         <div class="minirow">
           <button class="mini" id="deckBtn">On deck</button>
           <button class="mini" id="noteBtn">Note</button>
+          <button class="mini" id="labelBtn">Dig this label</button>
         </div>
       </div>
     </div>
@@ -720,8 +725,10 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
   <div class="lbhead">
     <button class="tbtn" id="bBack">← <span id="bFrom">Crate</span></button>
     <div class="btitle"><b>LABEL DIG</b><small id="bSub"></small></div>
+    <button class="tbtn accent hide" id="bRetry">↻ Try again</button>
     <button class="tbtn" id="bFlip">Flip through all</button>
-    <button class="tbtn accent" id="bDig">Dig these · 0</button>
+    <button class="tbtn accent" id="bDig">Dig these · 0 →</button>
+    <select class="tsel" id="bTarget" aria-label="Crate to add records to"></select>
   </div>
   <div class="bstat"><span id="bStat"></span><span id="bWin"></span></div>
   <div class="bprog" id="bProgW"><div id="bProg"></div></div>
@@ -2372,15 +2379,21 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
   var mbLast = 0, mbQueue = Promise.resolve();
   function mb(path) {
     var run = mbQueue.then(async function () {
+      var last = '';
       for (var tries = 0; tries < 4; tries++) {
         var wait = mbLast + 1100 - Date.now(); if (wait > 0) await sleep(wait);
         mbLast = Date.now();
-        var r = await fetch('https://musicbrainz.org/ws/2/' + path + (path.indexOf('?') < 0 ? '?' : '&') + 'fmt=json');
-        if (r.status === 503 || r.status === 429) { await sleep(2000 * (tries + 1)); continue; }
-        if (!r.ok) throw new Error('MusicBrainz answered ' + r.status);
-        return r.json();
+        var ctl = window.AbortController ? new AbortController() : null;
+        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : 0, r = null;
+        try { r = await fetch('https://musicbrainz.org/ws/2/' + path + (path.indexOf('?') < 0 ? '?' : '&') + 'fmt=json', ctl ? { signal: ctl.signal } : undefined); }
+        catch (e) { last = 'MusicBrainz didn\'t answer in time'; }
+        clearTimeout(timer);
+        if (r && r.ok) { try { return await r.json(); } catch (e) { last = 'MusicBrainz sent a garbled answer'; } }
+        else if (r && r.status !== 503 && r.status !== 429 && r.status < 500) throw new Error('MusicBrainz answered ' + r.status);
+        else if (r) last = 'MusicBrainz is busy';
+        await sleep(2000 * (tries + 1));
       }
-      throw new Error('MusicBrainz is busy right now — try again in a minute.');
+      throw new Error(last || 'MusicBrainz is busy');
     });
     mbQueue = run.catch(function () {});
     return run;
@@ -2487,18 +2500,19 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
     for (var i = 0; i < S.all.length; i++) { var a = S.all[i]; if (norm(firstArtist(a.artist)) === ar && titleMatch(a.name, title)) return a; }
     return null;
   }
-  function digCrate() { if (!S.dig) return null; for (var i = 0; i < S.crates.length; i++) if (S.crates[i].id === S.dig.from) return S.crates[i]; return null; }
+  function digCrate() { if (!S.dig) return null; for (var i = 0; i < S.crates.length; i++) if (S.crates[i].id === S.dig.target) return S.crates[i]; return null; }
   function inCrate(c, a) { return !!(c && a && c.uris.indexOf(a.uri) >= 0); }
-  function digKey(c) { return [c.id, digYears, digBig, origOn()].join('|'); }
+  function digKey(id) { return [id, digYears, digBig, origOn()].join('|'); }
 
   var digToken = 0;
   async function fillRow(row, cands, tok, max, total) {
     var d = S.dig, tried = 0;
-    for (var n = 0; n < cands.length && row.finds.length < max && tried < 10 && d.finds.length < total; n++) {
+    row.keys = row.keys || [];
+    for (var n = 0; n < cands.length && row.finds.length < max && tried < max + 6 && d.finds.length < total; n++) {
       if (tok !== digToken) return;
       var cd = cands[n], key = norm(firstArtist(cd.artist)) + '|' + norm(cd.title);
       if (d.exclude.key[key]) continue;
-      d.exclude.key[key] = 1; tried++;
+      d.exclude.key[key] = 1; row.keys.push(key); tried++;
       var a = libMatch(cd.title, cd.artist), owned = !!a;
       if (!a) {
         var it = null; try { it = await spotifyAlbum(cd); } catch (e) { }
@@ -2513,39 +2527,59 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
       renderBoard();
     }
   }
-  async function runDig(c) {
-    var tok = ++digToken, seeds = c.uris.map(albumByUri).filter(Boolean);
-    S.dig = { from: c.id, key: digKey(c), seedUris: c.uris.slice(), rows: [], finds: [], meta: {}, picks: {}, on: false, running: true, seedsN: seeds.length, missing: [], exclude: { rg: {}, key: {} }, prog: 0 };
-    var d = S.dig;
-    seeds.forEach(function (x) { d.exclude.key[norm(firstArtist(x.artist)) + '|' + norm(x.name)] = 1; });
+  // a label row that a timeout interrupted is taken back out, so Try again redoes it cleanly
+  function dropOpenRow(d) {
+    var row = d.rows[d.rows.length - 1]; if (!row || !row.open) return;
+    d.rows.pop();
+    row.finds.forEach(function (a) { delete d.meta[a.uri]; delete d.picks[a.uri]; });
+    d.finds = d.finds.filter(function (a) { return row.finds.indexOf(a) < 0; });
+    (row.keys || []).forEach(function (k) { delete d.exclude.key[k]; });
+  }
+  function newDig(spec) {
+    var seeds = spec.seeds.filter(Boolean);
+    S.dig = { key: spec.key, mode: spec.mode, from: spec.from, target: spec.target, title: spec.title, back: spec.back, returnUri: spec.returnUri,
+      seedUris: seeds.map(function (x) { return x.uri; }), seeds: seeds, perLabel: spec.perLabel, rows: [], finds: [], meta: {}, picks: {}, on: false,
+      running: true, seedsN: seeds.length, missing: [], exclude: { rg: {}, key: {} }, prog: 0, groups: {}, order: [], i: 0, k: 0 };
+    seeds.forEach(function (x) { S.dig.exclude.key[norm(firstArtist(x.artist)) + '|' + norm(x.name)] = 1; });
+    digRun();
+  }
+  function resumeDig() {
+    var d = S.dig; if (!d || d.running) return;
+    d.error = null; d.cancelled = false; d.running = true;
+    digRun();
+  }
+  async function digRun() {
+    var tok = ++digToken, d = S.dig;
     renderBoard();
     try {
-      var groups = {}, order = [];
-      for (var i = 0; i < seeds.length; i++) {
+      for (; d.i < d.seeds.length; d.i++) {   // 1. the label behind each record (remembered after the first time)
         if (tok !== digToken) return;
-        digStatus('Reading labels on MusicBrainz… ' + (i + 1) + ' / ' + seeds.length, i / seeds.length * 0.4);
-        var info = await labelFor(seeds[i]);
+        digStatus('Reading labels on MusicBrainz… ' + (d.i + 1) + ' / ' + d.seeds.length, d.i / d.seeds.length * 0.4);
+        var sd = d.seeds[d.i], info = await labelFor(sd);
         var lab = info.none ? null : await chooseLabel(info);
         if (tok !== digToken) return;
-        if (!lab) { d.missing.push(seeds[i]); continue; }
-        if (!groups[lab.id]) { groups[lab.id] = { lab: lab, seeds: [], years: [] }; order.push(lab.id); }
-        groups[lab.id].seeds.push(seeds[i]); groups[lab.id].years.push(+info.year || +seeds[i].year || 0);
+        if (!lab) { d.missing.push(sd); continue; }
+        if (!d.groups[lab.id]) { d.groups[lab.id] = { lab: lab, seeds: [], years: [] }; d.order.push(lab.id); }
+        d.groups[lab.id].seeds.push(sd); d.groups[lab.id].years.push(+info.year || +sd.year || 0);
         if (info.rg) d.exclude.rg[info.rg] = 1;
       }
-      for (var k = 0; k < order.length; k++) {
+      for (; d.k < d.order.length; d.k++) {   // 2. what else each label put out around then
         if (tok !== digToken) return;
-        var gp = groups[order[k]];
-        digStatus('Digging through ' + gp.lab.name + '… label ' + (k + 1) + ' / ' + order.length, 0.4 + k / order.length * 0.6);
-        var row = { lab: gp.lab, seeds: gp.seeds, finds: [], note: '', span: '' };
+        dropOpenRow(d);
+        var gp = d.groups[d.order[d.k]];
+        digStatus('Digging through ' + gp.lab.name + '… label ' + (d.k + 1) + ' / ' + d.order.length, 0.4 + d.k / d.order.length * 0.6);
+        var row = { lab: gp.lab, seeds: gp.seeds, finds: [], note: '', span: '', open: true };
         d.rows.push(row); renderBoard();
         var res = await labelFinds(gp.lab, gp.seeds, d.exclude, gp.years);
         if (tok !== digToken) return;
         row.big = res.big; row.span = res.span || ''; row.count = res.count || 0;
-        if (res.skipped) { row.note = 'Big label — skipped (change in Settings)'; renderBoard(); continue; }
-        await fillRow(row, res.cands, tok, 4, 30);
-        if (tok !== digToken) return;
-        if (!row.finds.length) row.note = d.finds.length >= 30 ? 'Stopped at 30 finds' : 'Nothing else from these years on Spotify';
-        renderBoard();
+        if (res.skipped) row.note = 'Big label — skipped (change in Settings)';
+        else {
+          await fillRow(row, res.cands, tok, d.perLabel, Infinity);
+          if (tok !== digToken) return;
+          if (!row.finds.length) row.note = 'Nothing else from these years on Spotify';
+        }
+        row.open = false; renderBoard();
       }
       d.running = false; renderBoard(); renderDigSettings();
     } catch (e) {
@@ -2566,6 +2600,7 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
       d.rows.push(row);
       var before = d.finds.length;
       await fillRow(row, res.cands, tok, 4, before + 4);
+      row.open = false;
       var got = d.finds.length - before;
       if (!got) { d.rows.pop(); toast('Nothing more from ' + src.lab.name + ' around ' + (a.year || 'then')); }
       else toast('Found ' + got + ' more on ' + src.lab.name + ' — they\'re at the end of the stack');
@@ -2576,13 +2611,18 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
   function digStatus(t, f) { if (!S.dig) return; S.dig.stat = t; S.dig.prog = f; renderBoardHead(); }
   function renderBoardHead() {
     var d = S.dig; if (!d) return;
-    var c = digCrate(), cn = c ? c.name : 'crate';
-    var picks = Object.keys(d.picks).length, added = d.finds.filter(function (a) { return inCrate(c, a); }).length;
-    $('bFrom').textContent = cn; $('bSub').textContent = 'FROM ' + cn.toUpperCase();
+    var c = digCrate(), cn = c ? c.name : 'a crate';
+    var picks = Object.keys(d.picks).length, added = c ? d.finds.filter(function (a) { return inCrate(c, a); }).length : 0;
+    $('bFrom').textContent = d.back; $('bSub').textContent = ('From ' + d.title).toUpperCase();
     $('bFlip').textContent = 'Flip through all ' + d.finds.length; $('bFlip').disabled = !d.finds.length;
-    $('bDig').textContent = 'Dig these · ' + picks + ' → ' + cn; $('bDig').disabled = !picks;
-    var stat = d.error ? 'Couldn\'t finish: ' + d.error : d.running ? (d.stat || 'Starting…') :
-      d.seedsN + ' albums · ' + d.rows.length + ' labels · ' + d.finds.length + ' finds · tick any to dig' + (picks ? ' · ' + picks + ' ticked' : '') + (added ? ' · ' + added + ' in ' + cn : '');
+    $('bDig').textContent = 'Dig these · ' + picks + ' →'; $('bDig').disabled = !picks || !c;
+    $('bRetry').classList.toggle('hide', !d.error);
+    var sel = $('bTarget'), opts = (c ? '' : '<option value="" selected disabled>Choose a crate</option>') +
+      S.crates.map(function (x) { return '<option value="' + esc(x.id) + '"' + (c && x.id === c.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') +
+      '<option value="__new">+ New crate…</option>';
+    if (sel._h !== opts) { sel.innerHTML = opts; sel._h = opts; }
+    var stat = d.error ? 'Stopped: ' + d.error + ' — what was found so far is kept' : d.running ? (d.stat || 'Starting…') :
+      d.seedsN + (d.seedsN > 1 ? ' albums · ' : ' album · ') + d.rows.length + (d.rows.length === 1 ? ' label · ' : ' labels · ') + d.finds.length + ' finds · tick any to dig' + (picks ? ' · ' + picks + ' ticked' : '') + (added ? ' · ' + added + ' in ' + cn : '');
     $('bStat').textContent = stat.toUpperCase();
     $('bWin').textContent = ((origOn() ? 'Original labels · ' : '') + yearsText() + (digBig === 'skip' ? ' · big labels skipped' : digBig === 'same' ? '' : ' (big labels ±' + digBig + ')')).toUpperCase();
     $('bProgW').classList.toggle('done', !d.running && !d.error);
@@ -2614,7 +2654,8 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
     if (!d.running && d.missing.length)
       html += '<div class="bempty">No label found on MusicBrainz for ' + d.missing.length + ' record' + (d.missing.length > 1 ? 's' : '') + ': ' +
         esc(d.missing.slice(0, 6).map(function (x) { return x.name; }).join(' · ')) + (d.missing.length > 6 ? ' …' : '') + '</div>';
-    if (!d.running && !d.rows.length && !d.error && !d.missing.length) html += '<div class="bempty">Nothing to dig yet.</div>';
+    if (!d.running && !d.rows.length && !d.error && !d.missing.length && !d.cancelled) html += '<div class="bempty">Nothing to dig yet.</div>';
+    if (d.error) html += '<div class="bretry"><span>MusicBrainz stopped answering (' + esc(d.error) + '). Everything found so far is kept.</span><button class="tbtn accent" data-retry>↻ Try again</button></div>';
     if (d.running && !d.rows.length) html += '<div class="bempty">Looking up the labels behind ' + d.seedsN + ' records.<br>MusicBrainz takes about a second per record the first time — after that Crate remembers them.</div>';
     // keep each row's sideways scroll while the list redraws
     var keep = [].map.call($('bList').querySelectorAll('.lfinds'), function (x) { return x.scrollLeft; });
@@ -2624,11 +2665,15 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
   function showBoard() { $('board').classList.add('show'); poke(); }
   function hideBoard() { $('board').classList.remove('show'); }
   function endDig() {
-    var was = S.dig && S.dig.on;
-    if (S.dig) { S.dig.on = false; if (S.dig.running) { S.dig.running = false; S.dig.cancelled = true; } }
+    var d = S.dig, was = d && d.on;
+    if (d) { d.on = false; if (d.running) { d.running = false; d.cancelled = true; } }
     digToken++;
     document.body.classList.remove('digging'); hideBoard();
-    if (was) { S.order = []; buildOrder(); }
+    if (was) {
+      var back = d && d.returnUri && albumByUri(d.returnUri);
+      S.order = back ? [back] : []; S.idx = back ? 0 : -1;
+      buildOrder();
+    }
   }
   function buildDigOrder() {
     var keep = S.order[S.idx] ? S.order[S.idx].uri : null;
@@ -2642,7 +2687,7 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
   function digHeadRender() {
     var d = S.dig; if (!d) return;
     var c = digCrate(), cn = c ? c.name : 'crate', added = d.finds.filter(function (a) { return inCrate(c, a); }).length;
-    $('digSub').textContent = ('From ' + cn + ' · ' + d.finds.length + ' finds' + (added ? ' · ' + added + ' added' : '')).toUpperCase();
+    $('digSub').textContent = ('From ' + d.title + ' · ' + d.finds.length + ' finds' + (added ? ' · ' + added + ' added to ' + cn : '')).toUpperCase();
   }
   function addToCrate(c, a) {
     if (c.uris.indexOf(a.uri) < 0) c.uris.push(a.uri);
@@ -2651,12 +2696,14 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
     }
   }
   function digToggleAdd() {
-    var a = S.order[S.idx], c = digCrate(); if (!a || !c) return;
+    var a = S.order[S.idx], c = digCrate(); if (!a) return;
+    if (!c) { toast('Choose a crate on the label board first'); return; }
     if (inCrate(c, a)) { c.uris = c.uris.filter(function (u) { return u !== a.uri; }); toast('Taken out of ' + c.name); }
     else { addToCrate(c, a); ls.set('extra', EXTRA); haptic(); sndFlip(); toast('Added to ' + c.name); }
     saveCrates(); updateCard(); digHeadRender();
   }
   $('bList').onclick = function (e) {
+    if (closest(e.target, '[data-retry]')) { resumeDig(); return; }
     var rec = closest(e.target, '.drec'); if (!rec || !S.dig) return;
     var u = rec.getAttribute('data-u'), a = albumByUri(u); if (!a) return;
     var pk = closest(e.target, '[data-pick]');
@@ -2683,13 +2730,43 @@ body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
   };
   $('bBack').onclick = endDig;
   $('digBack').onclick = function () { renderBoard(); showBoard(); };
+  function openDig(spec) {
+    showBoard();
+    var d = S.dig;
+    if (d && d.key === spec.key && !d.error && !d.cancelled && d.seedUris.every(function (u) { return spec.seeds.some(function (x) { return x && x.uri === u; }); })) { renderBoard(); return; }
+    if (d && d.key === spec.key && (d.error || d.cancelled)) { d.back = spec.back; d.returnUri = spec.returnUri; resumeDig(); return; }
+    newDig(spec);
+  }
+  function defaultTarget(fromId) {
+    if (fromId && fromId !== 'all' && S.crates.some(function (x) { return x.id === fromId; })) return fromId;
+    var t = ls.get('digTarget', '');
+    if (t && S.crates.some(function (x) { return x.id === t; })) return t;
+    return S.crates[0] ? S.crates[0].id : '';
+  }
   $('cDig').onclick = function () {
     var c = curCrate(); if (!c || !c.uris.length) return;
     $('mCrates').classList.remove('show');
-    showBoard();
-    var same = S.dig && S.dig.key === digKey(c) && !S.dig.cancelled && !S.dig.error && S.dig.seedUris.every(function (u) { return c.uris.indexOf(u) >= 0; });
-    if (same) { renderBoard(); return; }
-    runDig(c);
+    var cur = S.order[S.idx];
+    openDig({ key: digKey('crate:' + c.id), mode: 'crate', from: c.id, target: defaultTarget(c.id), title: c.name, back: c.name,
+      returnUri: cur ? cur.uri : '', seeds: c.uris.map(albumByUri), perLabel: 4 });
+  };
+  $('labelBtn').onclick = function () {
+    var a = S.order[S.idx]; if (!a) return;
+    var c = curCrate();
+    openDig({ key: digKey('one:' + a.uri), mode: 'one', from: S.crateId, target: defaultTarget(S.crateId), title: a.name + ' · ' + firstArtist(a.artist),
+      back: c ? c.name : 'All records', returnUri: a.uri, seeds: [a], perLabel: 12 });
+  };
+  $('bRetry').onclick = resumeDig;
+  $('bTarget').onchange = function () {
+    var d = S.dig; if (!d) return;
+    var v = this.value;
+    if (v === '__new') {
+      var n = (window.prompt('Name the new crate') || '').trim().slice(0, 40);
+      if (n) { var c = { id: 'c' + Date.now(), name: n, uris: [] }; S.crates.push(c); saveCrates(); v = c.id; }
+      else v = d.target || '';
+    }
+    d.target = v; if (v) ls.set('digTarget', v);
+    $('bTarget')._h = null; renderBoard(); digHeadRender();
   };
 
   /* ---------- Copy for any AI chat ---------- */
