@@ -1971,7 +1971,7 @@ body.digging #labelBtn { display: none; }
     pollT = setTimeout(poll, S.station || (S.session && S.session.active) ? 3000 : 5000);
   }
   function curProgress() { var p = S.pb; if (!p) return 0; return Math.min(p.duration || 1e12, p.progress + (p.playing ? Date.now() - p.ts : 0)); }
-  function refreshAll() { renderBar(); renderVol(); render(); updateCard(); renderStation(); if (idleShown) renderIdle(); }
+  function refreshAll() { renderBar(); renderVol(); render(); updateCard(); renderStation(); if (idleShown) renderIdle(); updateAwake(); }
   function renderBar() {
     var p = S.pb, flip = S.flipPending != null;
     $('tName').textContent = p ? p.name : 'Nothing on the platter';
@@ -2108,7 +2108,7 @@ body.digging #labelBtn { display: none; }
   }
 
   /* =====================================================================
-     Display: the album art, full screen, after 5 s untouched. Tap to adjust.
+     Display: the album art, full screen, after 30 s untouched. Tap to adjust.
      ===================================================================== */
   var idleOn = toggleSwitch('idleSw', 'idle', true, function () { poke(); }), idleT = null, idleShown = false, idleTick = null, lastBig = null;
   function poke() { clearTimeout(idleT); if (idleOn() && !idleShown) idleT = setTimeout(goIdle, 30000); }
@@ -2131,7 +2131,7 @@ body.digging #labelBtn { display: none; }
   }
   function wake(toRecord) {
     if (!idleShown) return;
-    idleShown = false; clearInterval(idleTick); keepAwake(false);
+    idleShown = false; clearInterval(idleTick); updateAwake();
     var el = $('idle'); el.classList.remove('in');
     setTimeout(function () { if (!idleShown) el.classList.remove('show'); }, 600);
     if (toRecord && S.pb) {   // back to the record you're listening to, ready to adjust
@@ -2147,7 +2147,7 @@ body.digging #labelBtn { display: none; }
     $('iTrack').textContent = p.name || '';
     var pos = trackPos();
     $('iSub').textContent = [p.artist, p.album].filter(Boolean).join(' — ') + (pos ? ' · ' + pos : '');
-    keepAwake(p.playing);
+    updateAwake();
     renderIdleProgress();
   }
   function renderIdleProgress() {
@@ -2165,15 +2165,59 @@ body.digging #labelBtn { display: none; }
   function idleTap(e) { e.preventDefault(); e.stopPropagation(); wake(true); }
   $('idle').addEventListener('touchstart', idleTap, { passive: false });
   $('idle').addEventListener('mousedown', idleTap);
-  var wakeLock = null;
-  async function keepAwake(on) {
-    try {
-      if (on && !wakeLock && navigator.wakeLock && !document.hidden) {
-        wakeLock = await navigator.wakeLock.request('screen');
-        wakeLock.addEventListener('release', function () { wakeLock = null; });
-      } else if (!on && wakeLock) { var w = wakeLock; wakeLock = null; await w.release(); }
-    } catch (e) { wakeLock = null; }
+  /* ---------- Keep the screen on while music plays ----------
+     iPad Safari only grants a screen wake lock in answer to a tap, and drops it when the app is hidden or
+     when it decides to. So: ask for it on every tap, keep it for as long as anything is playing (plus a grace
+     period for the gap between records), and back it up with a tiny silent video, which also keeps an iPad
+     awake. The screen is only allowed to sleep once nothing has played for AWAKE_GRACE. */
+  var wakeLock = null, wakeAsking = false, lastPlayingAt = 0, lastTapAt = 0, nsVideo = null, nsPrimed = false;
+  var AWAKE_GRACE = window.__crateAwakeGrace || 90000;   // covers the on-deck hand-off, gaps and a missed poll
+  var NOSLEEP_MP4 = 'data:video/mp4;base64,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';
+  function shouldStayAwake() {
+    if (!idleOn() || !ls.get('tok', null)) return false;
+    var now = Date.now();
+    if (S.pb && S.pb.playing) { lastPlayingAt = now; return true; }
+    if (lastPlayingAt && now - lastPlayingAt < AWAKE_GRACE) return true;
+    return now - lastTapAt < 20000;   // a tap that's about to start a record
   }
+  function askWakeLock() {
+    if (wakeLock || wakeAsking || !navigator.wakeLock || document.hidden) return;
+    wakeAsking = true;
+    navigator.wakeLock.request('screen').then(function (l) {
+      wakeAsking = false; wakeLock = l;
+      l.addEventListener('release', function () { if (wakeLock === l) { wakeLock = null; setTimeout(updateAwake, 500); } });
+    }, function () { wakeAsking = false; });   // refused (no tap to go with it): the video below still holds the screen
+  }
+  function dropWakeLock() { if (wakeLock) { var l = wakeLock; wakeLock = null; l.release().catch(function () {}); } }
+  function nsEl() {
+    if (nsVideo) return nsVideo;
+    var v = document.createElement('video');
+    v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.setAttribute('muted', ''); v.muted = true;
+    v.setAttribute('aria-hidden', 'true'); v.setAttribute('preload', 'auto');
+    v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:1';
+    v.src = NOSLEEP_MP4;
+    // no "loop": the iPad only keeps the screen on for a video that isn't set to loop, so rewind it by hand
+    v.addEventListener('timeupdate', function () { if (v.currentTime > 1.2) v.currentTime = 0.1; });
+    v.addEventListener('ended', function () { v.currentTime = 0; if (shouldStayAwake()) videoOn(); });
+    document.body.appendChild(v);
+    nsVideo = v; return v;
+  }
+  function videoOn() { var v = nsEl(); if (v.paused) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } }
+  function videoOff() { if (nsVideo && !nsVideo.paused) nsVideo.pause(); }
+  function updateAwake() {
+    if (shouldStayAwake()) { askWakeLock(); videoOn(); } else { dropWakeLock(); videoOff(); }
+  }
+  function awakeTap() {
+    lastTapAt = Date.now();
+    if (!nsPrimed) {   // the first tap unlocks the video so it can start later without one
+      nsPrimed = true; var v = nsEl(), pr = v.play();
+      if (pr && pr.then) pr.then(function () { if (!shouldStayAwake()) v.pause(); }, function () { nsPrimed = false; });
+    }
+    updateAwake();     // inside the tap, so iPad Safari grants the wake lock
+  }
+  ['touchend', 'pointerup', 'click', 'mousedown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, awakeTap, true); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) updateAwake(); });
+  setInterval(updateAwake, 10000);   // the grace period runs out even if nothing else happens
 
   /* =====================================================================
      Volume
