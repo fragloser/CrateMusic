@@ -605,12 +605,64 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .searchbar .qstore { width: auto; height: 30px; font-size: 10px; border-radius: 2px; color: var(--cream); white-space: nowrap; align-self: center; }
 .qstore { -webkit-appearance: none; appearance: none; flex: none; height: 30px; padding: 0 10px; margin-right: 6px; border: 1px solid rgba(241,240,236,.28); border-radius: 2px; background: transparent; color: var(--cream); font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
 .storesel { -webkit-appearance: none; appearance: none; height: 36px; min-width: 180px; max-width: 60%; padding: 0 30px 0 10px; border: 1px solid var(--ink); border-radius: 2px; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23111'/%3E%3C/svg%3E") no-repeat right 10px center; font-family: var(--mono); font-size: 12px; text-transform: uppercase; color: var(--ink); }
+
+/* =====================================================================
+   v8 — label dig, dig stack, copy for AI chat
+   ===================================================================== */
+header.top.dighead { display: none; }
+.dighead .brand { margin-left: 16px; }
+body.digging header.top.main { display: none; }
+body.digging header.top.dighead { display: flex; }
+body.digging #deckBtn:not(.on) { background: var(--ink); color: var(--paper); }
+#deckBtn, #noteBtn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
+.board { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 43; background: radial-gradient(60% 50% at 100% 0, rgba(var(--glow),.16), rgba(var(--glow),0)), var(--bg); display: none; flex-direction: column; }
+.board.show { display: flex; }
+.lbhead { display: flex; align-items: center; gap: 10px; padding: 12px 20px 10px; padding-top: calc(var(--st) + 12px); flex: none; }
+.btitle { margin-left: 8px; display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 1; }
+.btitle b { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.btitle small { font-family: var(--mono); font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tbtn:disabled { opacity: .4; }
+.bstat { display: flex; justify-content: space-between; gap: 16px; padding: 0 20px 8px; font-family: var(--mono); font-size: 10px; color: var(--muted); flex: none; }
+.bstat span:last-child { text-align: right; }
+.bprog { height: 2px; margin: 0 20px; background: rgba(241,240,236,.14); flex: none; }
+.bprog div { height: 2px; background: var(--acid); width: 0; -webkit-transition: width .3s; transition: width .3s; }
+.bprog.done div { width: 100% !important; }
+.blist { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 20px calc(var(--sb) + 104px); }
+.lrow { display: flex; gap: 20px; padding: 14px 0; border-top: 1px solid rgba(241,240,236,.14); }
+.lrow:first-child { border-top: 0; }
+.llab { width: 300px; flex: none; display: flex; flex-direction: column; min-height: 172px; min-width: 0; }
+.llab h3 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+.llab > small { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.llab em { font-style: normal; color: var(--acid); }
+.lvia { margin-top: auto; padding-top: 10px; display: flex; gap: 10px; align-items: center; min-width: 0; }
+.lvia i { width: 52px; height: 52px; border-radius: 2px; flex: none; background: #222 center / cover; }
+.lvia div { min-width: 0; }
+.lvia small { display: block; font-family: var(--mono); font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lvia b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lfinds { flex: 1; min-width: 0; display: flex; gap: 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 0 0 6px 6px; }
+.drec { width: 132px; flex: none; position: relative; }
+.drec .dcv { display: block; width: 132px; height: 132px; border-radius: 2px; background: #222 center / cover; box-shadow: 0 14px 24px -10px rgba(0,0,0,.9); }
+.drec .dck { position: absolute; right: 6px; top: 6px; width: 34px; height: 34px; border-radius: 2px; border: 1px solid rgba(241,240,236,.7); background: rgba(10,10,10,.65); color: transparent; font: 700 15px/32px var(--mono); text-align: center; }
+.drec .dck.on { background: var(--acid); border-color: #111; color: #000; }
+.drec .dinc { position: absolute; right: 6px; top: 6px; max-width: 116px; box-sizing: border-box; background: #111; color: var(--acid); border: 1px solid var(--acid); border-radius: 2px; font: 700 10px/1 var(--mono); padding: 7px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drec .lown { position: absolute; left: -6px; top: 104px; background: var(--pink); color: #000; font: 700 10px/1 var(--mono); padding: 5px 7px; -webkit-transform: rotate(-4deg); transform: rotate(-4deg); pointer-events: none; }
+.drec .dcap { margin-top: 8px; }
+.drec .dcap b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drec .dcap span { display: block; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.fnote { align-self: center; font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; }
+.bempty { padding: 40px 0; font-family: var(--mono); font-size: 12px; color: var(--muted); text-transform: uppercase; line-height: 1.6; }
+.seg { display: flex; border: 1px solid var(--ink); border-radius: 2px; overflow: hidden; }
+.seg button { flex: 1; height: 40px; padding: 0 4px; border-left: 1px solid var(--ink); font: 700 12px/1 var(--mono); text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+.seg button:first-child { border-left: 0; }
+.seg button.on { background: var(--ink); color: var(--acid); }
+.sheet textarea.aitext { display: block; height: 300px; font: 12px/1.55 var(--mono); resize: none; }
+.newtag { font-family: var(--mono); font-size: 10px; background: var(--ink); color: var(--acid); padding: 3px 6px; }
 </style>
 </head>
 <body>
 <div class="room" id="room"><canvas class="gl" id="glA"></canvas><canvas class="gl" id="glB"></canvas></div>
 
-<header class="top">
+<header class="top main">
   <div class="brand"><b>CRATE</b><i>REC.</i><small id="libcount"></small></div>
   <div class="spacer"></div>
   <button class="tbtn" id="findBtn" aria-label="Search the crate"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
@@ -619,6 +671,13 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   <button class="tbtn" id="crateBtn"><span class="opt">Crate ·&nbsp;</span><span class="lbl" id="crateName">All records</span></button>
   <button class="tbtn glass" id="spkBtn"><i class="dot"></i><span class="lbl" id="spkName">Speaker</span></button>
   <button class="tbtn glass" id="setBtn" aria-label="Settings">⋯</button>
+</header>
+
+<header class="top dighead" id="digHead">
+  <button class="tbtn" id="digBack">← Label board</button>
+  <div class="brand"><b>DIG</b><small id="digSub"></small></div>
+  <div class="spacer"></div>
+  <button class="tbtn glass" id="spkBtn3"><i class="dot"></i><span class="lbl" id="spkName3">Speaker</span></button>
 </header>
 
 <div class="pop" id="sortPop"></div>
@@ -642,8 +701,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
       <h2 id="cTitle">—</h2>
       <div class="artist" id="cArtist"></div>
       <div class="spec">
-        <div><b>GENRE</b><span id="cMeta"></span></div>
-        <div><b>LAST SPUN</b><span id="cDust"></span></div>
+        <div><b id="cMetaK">GENRE</b><span id="cMeta"></span></div>
+        <div><b id="cDustK">LAST SPUN</b><span id="cDust"></span></div>
       </div>
       <div class="cfoot">
         <button class="cbtn" id="pullBtn">▶ Play this record</button>
@@ -655,6 +714,19 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     </div>
   </aside>
 </main>
+
+<!-- Label dig: the labels behind a crate and what else they put out -->
+<section class="board" id="board" aria-label="Label dig">
+  <div class="lbhead">
+    <button class="tbtn" id="bBack">← <span id="bFrom">Crate</span></button>
+    <div class="btitle"><b>LABEL DIG</b><small id="bSub"></small></div>
+    <button class="tbtn" id="bFlip">Flip through all</button>
+    <button class="tbtn accent" id="bDig">Dig these · 0</button>
+  </div>
+  <div class="bstat"><span id="bStat"></span><span id="bWin"></span></div>
+  <div class="bprog" id="bProgW"><div id="bProg"></div></div>
+  <div class="blist" id="bList"></div>
+</section>
 
 <!-- Now playing -->
 <section class="ttview" id="ttview">
@@ -735,6 +807,15 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   <div class="switchrow"><span>Haptic ticks (iPad Safari, where supported)</span><button class="sw" id="hapSw"></button></div>
   <div class="switchrow"><span>Color the room from the album cover</span><button class="sw" id="colSw"></button></div>
   <div class="switchrow"><span>Price-tag stickers on sleeves</span><button class="sw" id="stkSw"></button></div>
+  <div class="switchrow" style="display:block;border-top:1px solid var(--ink)">
+    <b style="font-size:14px">Label dig</b>
+    <div style="margin-top:10px;font-size:14px"><b>Years around each album</b><div class="note" style="margin:2px 0 8px">How far before and after a record's release to look through its label's catalog.</div></div>
+    <div class="seg" id="digYearsSeg" role="radiogroup" aria-label="Years around each album"></div>
+    <div style="margin-top:14px;font-size:14px"><b>Years for big labels</b><div class="note" style="margin:2px 0 8px">Major labels put out thousands of records, so a tighter window keeps the finds related.</div></div>
+    <div class="seg" id="digBigSeg" role="radiogroup" aria-label="Years for big labels"></div>
+  </div>
+  <div class="switchrow"><span>Use the label a record first came out on, not the reissue label</span><button class="sw" id="origSw"></button></div>
+  <div class="switchrow"><span id="lblMem" style="font-size:13px;color:#444"></span><button class="sbtn line small" id="lblForget">Forget saved labels</button></div>
   <div class="switchrow" style="display:block">
     <b style="font-size:14px">Back up or move your crates and notes</b>
     <div class="row" style="margin-top:8px">
@@ -764,6 +845,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     <button class="sbtn line" id="cDelete">Delete</button>
     <button class="sbtn acid hide" id="cSync">↻ Sync with playlist</button>
   </div>
+  <div class="switchrow" id="digSec" style="display:block;border-top:1px solid var(--ink);margin-top:8px">
+    <div style="display:flex;align-items:baseline;justify-content:space-between"><b style="font-size:14px">Dig deeper into <span id="digCrateName"></span></b><span class="newtag">NEW</span></div>
+    <div class="note" style="margin:4px 0 8px">Look up the record labels behind these <span id="digN"></span> albums and browse what else they put out around the same time (<span id="digYrs"></span> · change in Settings). Or copy the crate to ask any AI chat for picks.</div>
+    <div class="row"><button class="sbtn acid" id="cDig">Start a label dig</button><button class="sbtn line" id="cAI">Copy for AI chat</button></div>
+  </div>
   <div class="switchrow" style="display:block">
     <input id="newName" placeholder="New crate name, e.g. Sunday morning" maxlength="40">
     <div class="row" style="margin-top:10px"><button class="sbtn dark" id="cNew">+ New crate</button><button class="sbtn acid" id="cFromPl">+ Crate from a playlist</button></div>
@@ -785,6 +871,17 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     <input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" class="hide">
   </div>
   <div class="note">"Play crate" plays every album in order, starting with the record at the front. "Shuffle albums" mixes the album order but keeps each album's songs in order.</div>
+</div></div>
+
+<div class="modal" id="mAI"><div class="sheet">
+  <button class="x" data-close>×</button>
+  <h2>Copy for any AI chat</h2>
+  <div class="sub" id="aiSub"></div>
+  <div class="switchrow" style="border-top:0"><span><b>Include my library (<span id="aiLibN"></span> albums)</b><br><span style="font-size:13px;color:#444">So the chat skips albums you own, and can suggest 2 you own that fit but aren't in the crate.</span></span><button class="sw" id="aiLibSw"></button></div>
+  <div class="note" style="margin:6px 0 6px">WHAT GETS COPIED</div>
+  <textarea id="aiText" class="aitext" readonly></textarea>
+  <button class="sbtn acid" id="aiCopy" style="display:block;width:100%;margin:12px 0 0;height:48px;padding:0">Copy</button>
+  <div class="note" style="text-align:center">Paste it into any chat app. Search for the picks yourself with Find a record.</div>
 </div></div>
 
 <div class="modal" id="mPl"><div class="sheet">
@@ -1087,7 +1184,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     };
   }
   var EXTRA = ls.get('extra', {});   // uri -> album from a playlist that isn't in your saved albums
-  function albumByUri(u) { for (var i = 0; i < S.all.length; i++) if (S.all[i].uri === u) return S.all[i]; return EXTRA[u] || null; }
+  var DIGX = {};                      // uri -> album found while digging a label (not saved anywhere)
+  function albumByUri(u) { for (var i = 0; i < S.all.length; i++) if (S.all[i].uri === u) return S.all[i]; return EXTRA[u] || DIGX[u] || null; }
   function known() { var seen = {}, out = S.all.slice(); out.forEach(function (a) { seen[a.uri] = 1; }); Object.keys(EXTRA).forEach(function (u) { if (!seen[u]) out.push(EXTRA[u]); }); return out; }
   async function loadLibrary(force) {
     var cached = ls.get('lib', null);
@@ -1333,6 +1431,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   function lastPlayed(a) { var e = S.log[a.uri]; return e ? e.last : 0; }
 
   function buildOrder() {
+    if (S.dig && S.dig.on) { buildDigOrder(); return; }
     var keepUri = S.order[S.idx] ? S.order[S.idx].uri : null;
     var c = curCrate(), f = S.filter.toLowerCase();
     var picked = (c ? c.uris.map(albumByUri).filter(Boolean) : S.all.slice());
@@ -1413,6 +1512,14 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     var h = hash(a.uri); el._h = h;
     el._wrap.style.backgroundSize = (150 + h % 70) + '% ' + (150 + (h >> 3) % 70) + '%';
     el._wrap.style.backgroundPosition = (h % 100) + '% ' + ((h >> 5) % 100) + '%';
+    if (S.dig && S.dig.on) {   // in a dig every sleeve says whether it's new to you
+      var dm = S.dig.meta[a.uri] || {}, ds = el._stk;
+      ds.classList.add('on'); ds.textContent = dm.owned ? 'OWNED' : 'NEW TO YOU';
+      ds.style.background = dm.owned ? '#ff3d8b' : '#c8ff2e';
+      ds.style.top = '5%'; ds.style.bottom = ''; ds.style.left = ''; ds.style.right = '6%';
+      setTransform(ds, 'rotate(3deg)'); ds.style.fontSize = Math.max(9, L.S * 0.026) + 'px';
+      return;
+    }
     var st = el._stk, show = stickersOn() && h % 10 < 6;
     st.classList.toggle('on', show);
     if (show) {
@@ -1543,6 +1650,17 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     $('noteBtn').textContent = note ? 'Edit note' : 'Note';
     $('deckBtn').classList.toggle('on', S.deck === a.uri);
     $('deckBtn').textContent = S.deck === a.uri ? 'On deck ✓' : 'On deck';
+    var dg = !!(S.dig && S.dig.on);
+    $('cMetaK').textContent = dg ? 'LABEL' : 'GENRE'; $('cDustK').textContent = dg ? 'VIA' : 'LAST SPUN';
+    if (dg) {
+      var dm = S.dig.meta[a.uri] || {}, dc = digCrate(), inC = inCrate(dc, a), dn = dc ? dc.name : 'crate';
+      $('cFmt').textContent = dm.owned ? 'OWNED' : 'NEW TO YOU';
+      $('cMeta').textContent = (dm.label || '—') + (dm.cat ? ' · ' + dm.cat : '');
+      $('cDust').textContent = dm.via || '—';
+      $('deckBtn').classList.toggle('on', inC); $('deckBtn').textContent = inC ? 'In ' + dn + ' ✓' : '+ Add to ' + dn;
+      $('noteBtn').textContent = 'Dig this label';
+      $('postit').classList.add('hide');
+    }
   }
 
   var anim = null;
@@ -1654,7 +1772,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   }
   function setDev(d) {
     S.dev = { id: d.id, name: d.name }; ls.set('dev', S.dev);
-    $('spkName').textContent = d.name; $('spkName2').textContent = d.name;
+    $('spkName').textContent = d.name; $('spkName2').textContent = d.name; $('spkName3').textContent = d.name;
     if (typeof d.volume_percent === 'number' && !S.volDrag) S.vol = d.volume_percent;
     S.volOK = d.supports_volume !== false; renderVol();
   }
@@ -2092,6 +2210,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     ['cEdit', 'cRename', 'cDelete'].forEach(function (id) { $(id).classList.toggle('hide', !custom); });
     $('cSync').classList.toggle('hide', !(curCrate() && curCrate().playlistId));
     $('crateHead').textContent = curCrate() ? curCrate().name : 'All records';
+    var dcr = curCrate(); $('digSec').classList.toggle('hide', !(dcr && dcr.uris.length));
+    if (dcr) { $('digCrateName').textContent = dcr.name; $('digN').textContent = dcr.uris.length; $('digYrs').textContent = yearsText(); }
     $('newName').value = '';
     $('mCrates').classList.add('show');
   }
@@ -2224,6 +2344,392 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   $('cSync').onclick = function () { var c = curCrate(); if (!c || !c.playlistId) return; $('mCrates').classList.remove('show'); toast('Syncing with the playlist…'); crateFromPlaylist({ id: c.playlistId, name: c.name }, c); };
 
   /* =====================================================================
+     Label dig: look up the labels behind a crate on MusicBrainz, then
+     find what else those labels put out around the same time on Spotify
+     ===================================================================== */
+  var LBL = ls.get('lbl', {});     // album uri -> { orig: [labels], common: [labels], year, rg } or { none: 1 }
+  var LABI = ls.get('labi', {});   // MusicBrainz label id -> { name, type, country }
+  var NO_LABEL = '157afde4-4bf5-4039-8ad2-5a15acc85176';
+  var digYears = ls.get('digYears', 5), digBig = ls.get('digBig', 2);
+  var origOn = toggleSwitch('origSw', 'digOrig', true);
+  var YEAR_OPTS = [[1, '±1'], [2, '±2'], [3, '±3'], [5, '±5'], [10, '±10'], ['any', 'Any']];
+  var BIG_OPTS = [[1, '±1'], [2, '±2'], [3, '±3'], ['same', 'Same as above'], ['skip', 'Skip']];
+  function renderSeg(id, opts, val, set) {
+    $(id).innerHTML = opts.map(function (o) { var on = o[0] === val; return '<button type="button" role="radio" aria-checked="' + on + '"' + (on ? ' class="on"' : '') + ' data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('');
+    $(id).onclick = function (e) { var b = closest(e.target, 'button'); if (!b) return; var v = b.getAttribute('data-v'); set(/^\d+$/.test(v) ? +v : v); haptic(); };
+  }
+  function renderDigSettings() {
+    renderSeg('digYearsSeg', YEAR_OPTS, digYears, function (v) { digYears = v; ls.set('digYears', v); renderDigSettings(); });
+    renderSeg('digBigSeg', BIG_OPTS, digBig, function (v) { digBig = v; ls.set('digBig', v); renderDigSettings(); });
+    var n = Object.keys(LBL).length;
+    $('lblMem').textContent = n ? 'Crate remembers the labels of ' + n + ' records it has looked up.' : 'No labels looked up yet.';
+  }
+  $('lblForget').onclick = function () { LBL = {}; LABI = {}; ls.set('lbl', LBL); ls.set('labi', LABI); renderDigSettings(); toast('Forgot saved labels'); };
+  function yearsText() { return digYears === 'any' ? 'any year' : '±' + digYears + ' years'; }
+  renderDigSettings();
+
+  // MusicBrainz asks apps to make at most one request a second, so every call waits its turn
+  var mbLast = 0, mbQueue = Promise.resolve();
+  function mb(path) {
+    var run = mbQueue.then(async function () {
+      for (var tries = 0; tries < 4; tries++) {
+        var wait = mbLast + 1100 - Date.now(); if (wait > 0) await sleep(wait);
+        mbLast = Date.now();
+        var r = await fetch('https://musicbrainz.org/ws/2/' + path + (path.indexOf('?') < 0 ? '?' : '&') + 'fmt=json');
+        if (r.status === 503 || r.status === 429) { await sleep(2000 * (tries + 1)); continue; }
+        if (!r.ok) throw new Error('MusicBrainz answered ' + r.status);
+        return r.json();
+      }
+      throw new Error('MusicBrainz is busy right now — try again in a minute.');
+    });
+    mbQueue = run.catch(function () {});
+    return run;
+  }
+  function cleanTitle(t) {
+    return String(t || '').replace(/\s*[\(\[][^\)\]]*(remaster|deluxe|edition|expanded|anniversary|version|mono|stereo|bonus|reissue)[^\)\]]*[\)\]]/ig, '')
+      .replace(/\s+-\s+[^-]*(remaster|edition|version|anniversary)[^-]*$/i, '').trim();
+  }
+  function norm(s) {
+    var t = cleanTitle(s).toLowerCase().replace(/&/g, 'and').replace(/^the\s+/, '');
+    return t.replace(/[^a-z0-9]+/g, '') || t.replace(/\s+/g, '');
+  }
+  function luc(s) { return '"' + String(s).replace(/["\\]/g, '\\$&') + '"'; }
+  function firstArtist(s) { return String(s || '').split(', ')[0]; }
+  function acName(ac) { return (ac || []).map(function (x) { return (x.name || (x.artist && x.artist.name) || '') + (x.joinphrase || ''); }).join('').trim(); }
+  function titleMatch(a, b) { a = norm(a); b = norm(b); return !!a && !!b && (a === b || a.indexOf(b) === 0 || b.indexOf(a) === 0); }
+
+  async function labelFor(a) {
+    if (LBL[a.uri]) return LBL[a.uri];
+    var title = cleanTitle(a.name), artist = firstArtist(a.artist), info = { none: 1 };
+    var j = await mb('release?limit=40&query=' + encodeURIComponent('release:' + luc(title) + ' AND artist:' + luc(artist)));
+    var rels = (j.releases || []).filter(function (r) { return (r.score || 0) >= 70 && titleMatch(r.title, title); });
+    if (rels.length) {
+      // the release group most of the matches belong to is this album
+      var rgN = {}; rels.forEach(function (r) { var g = r['release-group'] && r['release-group'].id; if (g) rgN[g] = (rgN[g] || 0) + 1; });
+      var rg = Object.keys(rgN).sort(function (x, y) { return rgN[y] - rgN[x]; })[0] || '';
+      if (rg) rels = rels.filter(function (r) { return r['release-group'] && r['release-group'].id === rg; });
+      rels.sort(function (x, y) { return (x.date || '9999').localeCompare(y.date || '9999'); });   // earliest = original
+      var labs = [], seen = {}, freq = {};
+      rels.forEach(function (r) {
+        (r['label-info'] || []).forEach(function (li) {
+          var l = li.label; if (!l || !l.id || l.id === NO_LABEL) return;
+          freq[l.id] = (freq[l.id] || 0) + 1;
+          if (!seen[l.id]) { seen[l.id] = 1; labs.push({ id: l.id, name: l.name, cat: li['catalog-number'] || '' }); }
+        });
+      });
+      if (labs.length) info = { orig: labs.slice(0, 4), common: labs.slice().sort(function (x, y) { return freq[y.id] - freq[x.id]; }).slice(0, 4), year: (rels[0].date || '').slice(0, 4), rg: rg };
+    }
+    LBL[a.uri] = info; ls.set('lbl', LBL);
+    return info;
+  }
+  async function labelInfo(id) {
+    if (LABI[id]) return LABI[id];
+    var j = await mb('label/' + id);
+    LABI[id] = { name: j.name || '', type: j.type || '', country: j.country || (j.area && j.area.name) || '' };
+    ls.set('labi', LABI);
+    return LABI[id];
+  }
+  // skip parent companies and distributors (and reissue labels, when we want the original)
+  async function chooseLabel(info) {
+    var list = (origOn() ? info.orig : info.common) || [];
+    for (var i = 0; i < list.length; i++) {
+      var li = await labelInfo(list[i].id);
+      if (/holding|distributor|rights society|bootleg/i.test(li.type)) continue;
+      if (origOn() && /reissue/i.test(li.type)) continue;
+      return { id: list[i].id, name: li.name || list[i].name, cat: list[i].cat, type: li.type, country: li.country };
+    }
+    return null;
+  }
+  async function labelFinds(lab, seeds, exclude, years) {
+    var ys = (years || seeds.map(function (x) { return +x.year || 0; })).filter(Boolean);
+    var lo = ys.length ? Math.min.apply(null, ys) : 0, hi = ys.length ? Math.max.apply(null, ys) : 0;
+    function search(w) {
+      var q = 'laid:' + lab.id + ' AND primarytype:album AND status:official';
+      if (w !== 'any' && lo) q += ' AND date:[' + (lo - w) + ' TO ' + (hi + w) + ']';
+      return mb('release?limit=100&query=' + encodeURIComponent(q));
+    }
+    var w = digYears, j = await search(w), big = false;
+    if ((j.count || 0) > 400) {   // a big label: thousands of records, so look closer to the crate's years
+      big = true;
+      if (digBig === 'skip') return { big: true, skipped: true, cands: [] };
+      if (digBig !== 'same' && (w === 'any' || digBig < w)) { w = digBig; j = await search(w); }
+    }
+    var span = w !== 'any' && lo ? (lo - w) + '–' + (hi + w) : 'all years';
+    var seen = {}, cands = [];
+    (j.releases || []).forEach(function (r) {
+      var g = r['release-group'] || {};
+      if (!g.id || seen[g.id] || exclude.rg[g.id] || (g['secondary-types'] || []).length) return;
+      seen[g.id] = 1;
+      var artist = acName(r['artist-credit']); if (!artist || /various artists/i.test(artist)) return;
+      var li = (r['label-info'] || []).filter(function (x) { return x.label && x.label.id === lab.id; })[0];
+      cands.push({ title: r.title, artist: artist, year: (r.date || '').slice(0, 4), cat: li ? li['catalog-number'] || '' : '' });
+    });
+    var mid = lo ? (lo + hi) / 2 : 0, seedArt = {};
+    seeds.forEach(function (x) { seedArt[norm(firstArtist(x.artist))] = 1; });
+    cands.sort(function (x, y) {   // other artists first, then the ones closest in time
+      var ax = seedArt[norm(x.artist)] ? 1 : 0, ay = seedArt[norm(y.artist)] ? 1 : 0;
+      return ax - ay || Math.abs((+x.year || mid) - mid) - Math.abs((+y.year || mid) - mid);
+    });
+    return { big: big, span: span, count: j.count || 0, cands: cands };
+  }
+  async function spotifyAlbum(c) {
+    var j = await api('GET', '/search?' + qs({ q: 'album:' + cleanTitle(c.title) + ' artist:' + firstArtist(c.artist), type: 'album', limit: 5 }));
+    var items = (j && j.albums && j.albums.items) || [], ar = norm(firstArtist(c.artist));
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i]; if (!it || it.album_type === 'single' || it.album_type === 'compilation') continue;
+      var arts = (it.artists || []).map(function (x) { return norm(x.name); });
+      if (arts.indexOf(ar) >= 0 && titleMatch(it.name, c.title)) return it;
+    }
+    return null;
+  }
+  function libMatch(title, artist) {
+    var ar = norm(firstArtist(artist));
+    for (var i = 0; i < S.all.length; i++) { var a = S.all[i]; if (norm(firstArtist(a.artist)) === ar && titleMatch(a.name, title)) return a; }
+    return null;
+  }
+  function digCrate() { if (!S.dig) return null; for (var i = 0; i < S.crates.length; i++) if (S.crates[i].id === S.dig.from) return S.crates[i]; return null; }
+  function inCrate(c, a) { return !!(c && a && c.uris.indexOf(a.uri) >= 0); }
+  function digKey(c) { return [c.id, digYears, digBig, origOn()].join('|'); }
+
+  var digToken = 0;
+  async function fillRow(row, cands, tok, max, total) {
+    var d = S.dig, tried = 0;
+    for (var n = 0; n < cands.length && row.finds.length < max && tried < 10 && d.finds.length < total; n++) {
+      if (tok !== digToken) return;
+      var cd = cands[n], key = norm(firstArtist(cd.artist)) + '|' + norm(cd.title);
+      if (d.exclude.key[key]) continue;
+      d.exclude.key[key] = 1; tried++;
+      var a = libMatch(cd.title, cd.artist), owned = !!a;
+      if (!a) {
+        var it = null; try { it = await spotifyAlbum(cd); } catch (e) { }
+        if (tok !== digToken) return;
+        if (!it) continue;
+        a = DIGX[it.uri] || mapAlbum(it, ''); if (cd.year) a.year = cd.year; DIGX[a.uri] = a;
+      }
+      if (d.meta[a.uri]) continue;
+      var s0 = row.seeds[0];
+      d.meta[a.uri] = { label: row.lab.name, cat: cd.cat, via: s0.name + (row.seeds.length > 1 ? ' + ' + (row.seeds.length - 1) + ' more' : ' · ' + firstArtist(s0.artist)), owned: owned, row: d.rows.indexOf(row) };
+      row.finds.push(a); d.finds.push(a);
+      renderBoard();
+    }
+  }
+  async function runDig(c) {
+    var tok = ++digToken, seeds = c.uris.map(albumByUri).filter(Boolean);
+    S.dig = { from: c.id, key: digKey(c), seedUris: c.uris.slice(), rows: [], finds: [], meta: {}, picks: {}, on: false, running: true, seedsN: seeds.length, missing: [], exclude: { rg: {}, key: {} }, prog: 0 };
+    var d = S.dig;
+    seeds.forEach(function (x) { d.exclude.key[norm(firstArtist(x.artist)) + '|' + norm(x.name)] = 1; });
+    renderBoard();
+    try {
+      var groups = {}, order = [];
+      for (var i = 0; i < seeds.length; i++) {
+        if (tok !== digToken) return;
+        digStatus('Reading labels on MusicBrainz… ' + (i + 1) + ' / ' + seeds.length, i / seeds.length * 0.4);
+        var info = await labelFor(seeds[i]);
+        var lab = info.none ? null : await chooseLabel(info);
+        if (tok !== digToken) return;
+        if (!lab) { d.missing.push(seeds[i]); continue; }
+        if (!groups[lab.id]) { groups[lab.id] = { lab: lab, seeds: [], years: [] }; order.push(lab.id); }
+        groups[lab.id].seeds.push(seeds[i]); groups[lab.id].years.push(+info.year || +seeds[i].year || 0);
+        if (info.rg) d.exclude.rg[info.rg] = 1;
+      }
+      for (var k = 0; k < order.length; k++) {
+        if (tok !== digToken) return;
+        var gp = groups[order[k]];
+        digStatus('Digging through ' + gp.lab.name + '… label ' + (k + 1) + ' / ' + order.length, 0.4 + k / order.length * 0.6);
+        var row = { lab: gp.lab, seeds: gp.seeds, finds: [], note: '', span: '' };
+        d.rows.push(row); renderBoard();
+        var res = await labelFinds(gp.lab, gp.seeds, d.exclude, gp.years);
+        if (tok !== digToken) return;
+        row.big = res.big; row.span = res.span || ''; row.count = res.count || 0;
+        if (res.skipped) { row.note = 'Big label — skipped (change in Settings)'; renderBoard(); continue; }
+        await fillRow(row, res.cands, tok, 4, 30);
+        if (tok !== digToken) return;
+        if (!row.finds.length) row.note = d.finds.length >= 30 ? 'Stopped at 30 finds' : 'Nothing else from these years on Spotify';
+        renderBoard();
+      }
+      d.running = false; renderBoard(); renderDigSettings();
+    } catch (e) {
+      if (tok !== digToken) return;
+      d.running = false; d.error = (e && e.message) || String(e); renderBoard();
+    }
+  }
+  // "Dig this label" on a find: the same label, centred on that record's year
+  async function digDeeper() {
+    var d = S.dig, a = S.order[S.idx]; if (!d || !a || d.running) return;
+    var m = d.meta[a.uri], src = m && d.rows[m.row]; if (!src) return;
+    var tok = digToken;
+    d.running = true; toast('Digging ' + src.lab.name + ' around ' + (a.year || 'that time') + '…');
+    try {
+      var res = await labelFinds(src.lab, [a], d.exclude);
+      if (tok !== digToken) return;
+      var row = { lab: src.lab, seeds: [a], finds: [], note: '', span: res.span, big: res.big, count: res.count };
+      d.rows.push(row);
+      var before = d.finds.length;
+      await fillRow(row, res.cands, tok, 4, before + 4);
+      var got = d.finds.length - before;
+      if (!got) { d.rows.pop(); toast('Nothing more from ' + src.lab.name + ' around ' + (a.year || 'then')); }
+      else toast('Found ' + got + ' more on ' + src.lab.name + ' — they\'re at the end of the stack');
+    } catch (e) { toast((e && e.message) || 'Couldn\'t dig that label'); }
+    d.running = false;
+    renderBoard(); if (d.on) buildDigOrder();
+  }
+  function digStatus(t, f) { if (!S.dig) return; S.dig.stat = t; S.dig.prog = f; renderBoardHead(); }
+  function renderBoardHead() {
+    var d = S.dig; if (!d) return;
+    var c = digCrate(), cn = c ? c.name : 'crate';
+    var picks = Object.keys(d.picks).length, added = d.finds.filter(function (a) { return inCrate(c, a); }).length;
+    $('bFrom').textContent = cn; $('bSub').textContent = 'FROM ' + cn.toUpperCase();
+    $('bFlip').textContent = 'Flip through all ' + d.finds.length; $('bFlip').disabled = !d.finds.length;
+    $('bDig').textContent = 'Dig these · ' + picks + ' → ' + cn; $('bDig').disabled = !picks;
+    var stat = d.error ? 'Couldn\'t finish: ' + d.error : d.running ? (d.stat || 'Starting…') :
+      d.seedsN + ' albums · ' + d.rows.length + ' labels · ' + d.finds.length + ' finds · tick any to dig' + (picks ? ' · ' + picks + ' ticked' : '') + (added ? ' · ' + added + ' in ' + cn : '');
+    $('bStat').textContent = stat.toUpperCase();
+    $('bWin').textContent = ((origOn() ? 'Original labels · ' : '') + yearsText() + (digBig === 'skip' ? ' · big labels skipped' : digBig === 'same' ? '' : ' (big labels ±' + digBig + ')')).toUpperCase();
+    $('bProgW').classList.toggle('done', !d.running && !d.error);
+    $('bProg').style.width = ((d.prog || 0) * 100) + '%';
+  }
+  function bgUrl(u) { return u ? 'background-image:url(&quot;' + esc(u) + '&quot;)' : ''; }
+  function rowHtml(r, c) {
+    var d = S.dig, lab = r.lab, cn = c ? c.name : 'crate', s0 = r.seeds[0];
+    var meta = [lab.country, lab.type].filter(Boolean).join(' · ');
+    var scan = (r.big ? 'Big label · ' : '') + (r.span ? 'scanned ' + r.span : 'scanning…') + (r.count ? ' · ' + r.count + ' releases' : '');
+    var via = '<div class="lvia"><i style="' + bgUrl(s0.tiny || s0.thumb || s0.img) + '"></i><div><small>' + (r.seeds.length > 1 ? 'VIA ' + r.seeds.length + ' RECORDS' : 'VIA') + '</small><b>' +
+      esc(r.seeds.slice(0, 2).map(function (x) { return x.name; }).join(' · ')) + '</b><small>' +
+      esc((r.seeds.length > 1 ? r.seeds.slice(0, 2).map(function (x) { return firstArtist(x.artist); }).join(' · ') : firstArtist(s0.artist) + (s0.year ? ' · ' + s0.year : '')).toUpperCase()) + '</small></div></div>';
+    var finds = r.finds.map(function (a) {
+      var m = d.meta[a.uri] || {}, inC = inCrate(c, a), pk = !!d.picks[a.uri];
+      return '<div class="drec" data-u="' + esc(a.uri) + '"><button class="dcv" data-play aria-label="Play ' + esc(a.name) + ' by ' + esc(a.artist) + '" style="' + bgUrl(a.thumb || a.img) + '"></button>' +
+        (inC ? '<span class="dinc">IN ' + esc(cn.toUpperCase()) + '</span>' : '<button class="dck' + (pk ? ' on' : '') + '" data-pick aria-pressed="' + pk + '" aria-label="Pick ' + esc(a.name) + '">✓</button>') +
+        (m.owned ? '<span class="lown">OWNED</span>' : '') +
+        '<div class="dcap"><b>' + esc(cleanTitle(a.name) || a.name) + '</b><span>' + esc(firstArtist(a.artist) + (a.year ? ' · ' + a.year : '')) + '</span></div></div>';
+    }).join('');
+    if (!r.finds.length) finds = '<div class="fnote">' + esc(r.note || (d.running ? 'Looking…' : '')) + '</div>';
+    return '<div class="lrow"><div class="llab"><h3>' + esc(lab.name) + '</h3><small>' + esc(meta.toUpperCase()) + (meta ? '<br>' : '') +
+      (r.big ? '<em>' : '') + esc(scan.toUpperCase()) + (r.big ? '</em>' : '') + '</small>' + via + '</div><div class="lfinds">' + finds + '</div></div>';
+  }
+  function renderBoard() {
+    var d = S.dig; if (!d) return;
+    renderBoardHead();
+    var c = digCrate(), html = d.rows.map(function (r) { return rowHtml(r, c); }).join('');
+    if (!d.running && d.missing.length)
+      html += '<div class="bempty">No label found on MusicBrainz for ' + d.missing.length + ' record' + (d.missing.length > 1 ? 's' : '') + ': ' +
+        esc(d.missing.slice(0, 6).map(function (x) { return x.name; }).join(' · ')) + (d.missing.length > 6 ? ' …' : '') + '</div>';
+    if (!d.running && !d.rows.length && !d.error && !d.missing.length) html += '<div class="bempty">Nothing to dig yet.</div>';
+    if (d.running && !d.rows.length) html += '<div class="bempty">Looking up the labels behind ' + d.seedsN + ' records.<br>MusicBrainz takes about a second per record the first time — after that Crate remembers them.</div>';
+    // keep each row's sideways scroll while the list redraws
+    var keep = [].map.call($('bList').querySelectorAll('.lfinds'), function (x) { return x.scrollLeft; });
+    $('bList').innerHTML = html;
+    [].forEach.call($('bList').querySelectorAll('.lfinds'), function (x, i) { if (keep[i]) x.scrollLeft = keep[i]; });
+  }
+  function showBoard() { $('board').classList.add('show'); poke(); }
+  function hideBoard() { $('board').classList.remove('show'); }
+  function endDig() {
+    var was = S.dig && S.dig.on;
+    if (S.dig) { S.dig.on = false; if (S.dig.running) { S.dig.running = false; S.dig.cancelled = true; } }
+    digToken++;
+    document.body.classList.remove('digging'); hideBoard();
+    if (was) { S.order = []; buildOrder(); }
+  }
+  function buildDigOrder() {
+    var keep = S.order[S.idx] ? S.order[S.idx].uri : null;
+    S.order = S.dig.finds.slice();
+    var i = 0;
+    if (keep) for (var j = 0; j < S.order.length; j++) if (S.order[j].uri === keep) { i = j; break; }
+    S.pos = i; S.idx = -1;
+    buildRail(); afterMove(true); $('empty').classList.add('hide');
+    digHeadRender();
+  }
+  function digHeadRender() {
+    var d = S.dig; if (!d) return;
+    var c = digCrate(), cn = c ? c.name : 'crate', added = d.finds.filter(function (a) { return inCrate(c, a); }).length;
+    $('digSub').textContent = ('From ' + cn + ' · ' + d.finds.length + ' finds' + (added ? ' · ' + added + ' added' : '')).toUpperCase();
+  }
+  function addToCrate(c, a) {
+    if (c.uris.indexOf(a.uri) < 0) c.uris.push(a.uri);
+    if (!S.all.some(function (x) { return x.uri === a.uri; }) && !EXTRA[a.uri]) {   // keep albums you don't own so the crate can show them later
+      var x = {}; for (var k in a) x[k] = a[k]; x.store = 1; EXTRA[a.uri] = x;
+    }
+  }
+  function digToggleAdd() {
+    var a = S.order[S.idx], c = digCrate(); if (!a || !c) return;
+    if (inCrate(c, a)) { c.uris = c.uris.filter(function (u) { return u !== a.uri; }); toast('Taken out of ' + c.name); }
+    else { addToCrate(c, a); ls.set('extra', EXTRA); haptic(); sndFlip(); toast('Added to ' + c.name); }
+    saveCrates(); updateCard(); digHeadRender();
+  }
+  $('bList').onclick = function (e) {
+    var rec = closest(e.target, '.drec'); if (!rec || !S.dig) return;
+    var u = rec.getAttribute('data-u'), a = albumByUri(u); if (!a) return;
+    var pk = closest(e.target, '[data-pick]');
+    if (pk) {
+      if (S.dig.picks[u]) delete S.dig.picks[u]; else S.dig.picks[u] = 1;
+      pk.classList.toggle('on', !!S.dig.picks[u]); pk.setAttribute('aria-pressed', String(!!S.dig.picks[u]));
+      haptic(); renderBoardHead(); return;
+    }
+    if (closest(e.target, '[data-play]')) openStation(a, true);
+  };
+  $('bDig').onclick = function () {
+    var c = digCrate(), d = S.dig; if (!c || !d) return;
+    var us = Object.keys(d.picks); if (!us.length) return;
+    us.forEach(function (u) { var a = albumByUri(u); if (a) addToCrate(c, a); });
+    ls.set('extra', EXTRA); saveCrates(); d.picks = {};
+    renderBoard(); haptic(); sndFlip();
+    toast('Added ' + us.length + ' record' + (us.length > 1 ? 's' : '') + ' to ' + c.name);
+  };
+  $('bFlip').onclick = function () {
+    var d = S.dig; if (!d || !d.finds.length) return;
+    d.on = true; document.body.classList.add('digging');
+    hideBoard(); S.order = []; S.idx = -1; S.pos = 0;
+    buildDigOrder(); haptic();
+  };
+  $('bBack').onclick = endDig;
+  $('digBack').onclick = function () { renderBoard(); showBoard(); };
+  $('cDig').onclick = function () {
+    var c = curCrate(); if (!c || !c.uris.length) return;
+    $('mCrates').classList.remove('show');
+    showBoard();
+    var same = S.dig && S.dig.key === digKey(c) && !S.dig.cancelled && !S.dig.error && S.dig.seedUris.every(function (u) { return c.uris.indexOf(u) >= 0; });
+    if (same) { renderBoard(); return; }
+    runDig(c);
+  };
+
+  /* ---------- Copy for any AI chat ---------- */
+  var aiLibOn = toggleSwitch('aiLibSw', 'aiLib', true, function () { renderAI(); });
+  function aiPrompt(c, withLib) {
+    var albums = c.uris.map(albumByUri).filter(Boolean), inC = {};
+    albums.forEach(function (a) { inC[a.uri] = 1; });
+    var t = 'I\'m looking for new albums. Here\'s a crate of records I\'ve been loving, called "' + c.name + '":\n' +
+      albums.map(function (a, i) { return (i + 1) + '. ' + a.artist + ' — ' + (cleanTitle(a.name) || a.name) + (a.year ? ' (' + a.year + ')' : ''); }).join('\n') + '\n\n';
+    if (withLib) {
+      var lib = S.all.filter(function (a) { return !inC[a.uri]; }).map(function (a) { return a.artist + ' — ' + (cleanTitle(a.name) || a.name); });
+      t += 'Albums I already own (don\'t recommend these, except as noted below):\n' + lib.join('; ') + '\n\n' +
+        'Recommend 15 full albums I\'d likely love, based on the sound, mood and era of this crate.\n' +
+        '- 13 should be albums I don\'t own; mostly artists not in the crate.\n' +
+        '- 2 can come from my "already own" list: ones that fit this crate but aren\'t in it.\n';
+    } else {
+      t += 'Recommend 15 full albums I\'d likely love, based on the sound, mood and era of this crate.\n' +
+        '- None of the albums listed above; mostly artists not in the crate.\n';
+    }
+    return t + '- Mix essentials with deeper cuts. Only real albums you\'re confident are on Spotify.\n\n' +
+      'Reply with ONLY the list, one per line, in exactly this format:\nArtist — Album (Year) — one short sentence on why it fits';
+  }
+  function renderAI() {
+    var c = curCrate(); if (!c) return;
+    $('aiSub').textContent = c.name + ' · ' + c.uris.length + ' albums · asks for 15 recommendations';
+    $('aiLibN').textContent = S.all.length;
+    $('aiText').value = aiPrompt(c, aiLibOn());
+  }
+  $('cAI').onclick = function () { $('mCrates').classList.remove('show'); renderAI(); $('mAI').classList.add('show'); };
+  $('aiCopy').onclick = function () {
+    var t = $('aiText').value, done = function () { haptic(); toast('Copied — paste it into any AI chat'); };
+    var fallback = function () {
+      var ta = $('aiText'), ok = false; ta.select(); try { ta.setSelectionRange(0, t.length); } catch (e) { }
+      try { ok = document.execCommand('copy'); } catch (e) { }
+      ta.blur(); if (ok) done(); else toast('Couldn\'t copy — select the text and copy it');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+  };
+
+  /* =====================================================================
      Notes, on deck, search, sort menu
      ===================================================================== */
   function openNote() {
@@ -2231,12 +2737,13 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     $('noteTitle').textContent = a.name; $('noteText').value = S.notes[a.uri] || '';
     $('mNote').classList.add('show'); setTimeout(function () { $('noteText').focus(); }, 300);
   }
-  $('noteBtn').onclick = openNote; $('postit').onclick = openNote;
+  $('noteBtn').onclick = function () { if (S.dig && S.dig.on) { digDeeper(); return; } openNote(); }; $('postit').onclick = openNote;
   $('noteSave').onclick = function () { var a = S.order[S.idx]; if (!a) return; var t = $('noteText').value.trim(); if (t) S.notes[a.uri] = t; else delete S.notes[a.uri]; ls.set('notes', S.notes); $('mNote').classList.remove('show'); updateCard(); haptic(); };
   $('noteDel').onclick = function () { var a = S.order[S.idx]; if (!a) return; delete S.notes[a.uri]; ls.set('notes', S.notes); $('mNote').classList.remove('show'); updateCard(); };
 
   function setDeck(uri) { S.deck = uri; ls.set('deck', uri); renderBar(); render(); updateCard(); }
   $('deckBtn').onclick = function () {
+    if (S.dig && S.dig.on) { digToggleAdd(); return; }
     var a = S.order[S.idx]; if (!a) return;
     if (S.deck === a.uri) { setDeck(null); toast('Taken off deck'); return; }
     setDeck(a.uri); haptic(); toast('“' + a.name + '” is on deck — it plays when the current record ends');
@@ -2431,6 +2938,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   $('ttxt').onclick = function () { var u = S.pb && S.pb.albumUri; if (!u) return; var a = albumByUri(u) || (S.session && S.session.album); if (a) openStation(a, false); };
   $('pullBtn').onclick = function () { openStation(S.order[S.idx], true); };
   $('spkBtn2').onclick = function () { openSpeakers(null); };
+  $('spkBtn3').onclick = function () { openSpeakers(null); };
   $('digBtn').onclick = dig;
   $('crateBtn').onclick = openCrates;
   $('spkBtn').onclick = function () { openSpeakers(null); };
