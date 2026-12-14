@@ -2910,6 +2910,7 @@ body.digging #noteBtn { display: none; }
   $('bFlip').onclick = function () {
     var d = S.dig; if (!d || !d.finds.length) return;
     d.on = true; document.body.classList.add('digging');
+    $('digBack').textContent = d.kind === 'producer' ? '← Producer board' : '← Label board';
     hideBoard(); S.order = []; S.idx = -1; S.pos = 0;
     buildDigOrder(); haptic();
   };
