@@ -840,9 +840,6 @@ kbd { display: inline-block; font: 700 .5625rem/1 var(--mono); padding: .2rem .3
 .iamb { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.4s; }
 .idle.amb .iamb { opacity: 1; }
 .idle.amb .idlebg { opacity: 0; transition: opacity 1.4s; }
-.iviz { position: absolute; display: none; }
-.idle.viz .iviz { display: block; }
-.idle.viz .iprog { display: none; }
 .ivig { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; background: radial-gradient(ellipse 80% 75% at 50% 45%, rgba(0,0,0,0) 0%, rgba(0,0,0,.16) 60%, rgba(0,0,0,.5) 100%); }
 /* if the cover's colours can't be read, the blurred cover itself drifts instead */
 .idle.in:not(.amb) .idlebg { -webkit-animation: ibgDrift 150s ease-in-out infinite alternate; animation: ibgDrift 150s ease-in-out infinite alternate; }
@@ -1022,7 +1019,6 @@ kbd { display: inline-block; font: 700 .5625rem/1 var(--mono); padding: .2rem .3
   <div class="iart" id="iArt"><div class="wrap" id="iWrap"></div></div>
   <div class="icap" id="iCap"><div class="ic1"><b id="iTrack"></b><span id="iSub"></span></div><span class="itime" id="iTime"></span></div>
   <div class="iprog" id="iProgW"><div id="iProg"></div></div>
-  <canvas class="iviz" id="iViz" aria-hidden="true"></canvas>
   <button class="ifs" id="ifsBtn">Full screen</button>
   <div class="itap">CLICK OR PRESS ANY KEY TO GO BACK</div>
 </section>
@@ -1049,11 +1045,6 @@ kbd { display: inline-block; font: 700 .5625rem/1 var(--mono); padding: .2rem .3
     </div>
   </div>
   <div class="switchrow"><span>Show the album art full screen after 30 seconds untouched (press F any time)</span><button class="sw" id="idleSw"></button></div>
-  <div class="switchrow" style="display:block">
-    <b style="font-size:0.875rem">Under the album art in full screen</b>
-    <div class="note" style="margin:0.125rem 0 0.5rem">The bars take the album's main color and fill in as the song plays. Spotify doesn't let the browser hear the music, so they move in the spirit of it, not to the actual beat.</div>
-    <div class="seg" id="vizSeg" role="radiogroup" aria-label="Under the album art in full screen"></div>
-  </div>
   <div class="switchrow"><span>Record-flip sounds</span><button class="sw" id="sndSw"></button></div>
   <div class="switchrow"><span>Color the room from the album cover</span><button class="sw" id="colSw"></button></div>
   <div class="switchrow"><span>Price-tag stickers on sleeves</span><button class="sw" id="stkSw"></button></div>
@@ -2460,16 +2451,12 @@ kbd { display: inline-block; font: 700 .5625rem/1 var(--mono); padding: .2rem .3
     return !S.pb || !S.pb.playing || drag || document.querySelector('.modal.show') || $('picker').classList.contains('show') ||
       (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
   }
-  function layoutIdle() {   // sizes follow the app's rem, so the caption and bars keep their spacing at 4K
-    var W = window.innerWidth, H = window.innerHeight, u = (parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16) / 16;
-    var barH = Math.round(56 * u), below = vizOn() ? Math.round(82 * u) + barH : Math.round(96 * u);
-    var sz = Math.floor(Math.min(W * 0.9, H - below - 74 * u));
-    var top = Math.max(20, Math.floor((H - sz - below) / 2)), left = Math.floor((W - sz) / 2);
+  function layoutIdle() {
+    var W = window.innerWidth, H = window.innerHeight, sz = Math.floor(Math.min(W * 0.9, H - 170));
+    var top = Math.max(20, Math.floor((H - sz - 96) / 2)), left = Math.floor((W - sz) / 2);
     var a = $('iArt').style; a.width = a.height = sz + 'px'; a.left = left + 'px'; a.top = top + 'px';
-    var c = $('iCap').style; c.left = left + 'px'; c.width = sz + 'px'; c.top = (top + sz + Math.round(22 * u)) + 'px';
-    var p = $('iProgW').style; p.left = left + 'px'; p.width = sz + 'px'; p.top = (top + sz + Math.round(78 * u)) + 'px';
-    var v = $('iViz').style; v.left = left + 'px'; v.width = sz + 'px'; v.top = (top + sz + Math.round(76 * u)) + 'px'; v.height = barH + 'px';
-    vizSize(sz, barH);
+    var c = $('iCap').style; c.left = left + 'px'; c.width = sz + 'px'; c.top = (top + sz + 22) + 'px';
+    var p = $('iProgW').style; p.left = left + 'px'; p.width = sz + 'px'; p.top = (top + sz + 78) + 'px';
   }
   function goIdle(force) {
     if (!force && idleBlocked()) { poke(); return; }
@@ -2504,7 +2491,6 @@ kbd { display: inline-block; font: 700 .5625rem/1 var(--mono); padding: .2rem .3
     var f = p.duration ? clamp(curProgress() / p.duration, 0, 1) : 0;
     $('iProg').style.width = (f * 100) + '%';
     $('iTime').textContent = p.duration ? fmt(curProgress()) + ' / ' + fmt(p.duration) : '';
-    if (!AMB.raf) vizDraw(performance.now());
   }
   // any sign you're using it restarts the 30 s: taps, drags, scrolling lists, typing
   // (no mouse/pointer-move listeners: on iPad they can stop a tap from focusing a text box)
@@ -2635,7 +2621,6 @@ kbd { display: inline-block; font: 700 .5625rem/1 var(--mono); padding: .2rem .3
   function ambEase(t) { return t * t * (3 - 2 * t); }
   function ambFrame(now) {
     AMB.raf = requestAnimationFrame(ambFrame);
-    vizDraw(now);   // the bars move every frame; the slow background only needs 25 a second
     if (now - AMB.last < 40) return;   // 25 frames a second is plenty for something this slow
     AMB.last = now; ambDraw();
   }
@@ -2645,7 +2630,7 @@ kbd { display: inline-block; font: 700 .5625rem/1 var(--mono); padding: .2rem .3
   }
   function ambStart() {
     ambSize();
-    if (reduceMotion) { ambDraw(); vizDraw(performance.now()); return; }
+    if (reduceMotion) { ambDraw(); return; }
     if (!AMB.raf) AMB.raf = requestAnimationFrame(ambFrame);
   }
   function ambStop() { if (AMB.raf) { cancelAnimationFrame(AMB.raf); AMB.raf = 0; } }
@@ -2654,115 +2639,13 @@ kbd { display: inline-block; font: 700 .5625rem/1 var(--mono); padding: .2rem .3
     AMB.url = url;
     ambPalette(url).then(function (P) {
       if (url !== AMB.url) return;
-      if (!P) { AMB.cols = null; $('idle').classList.remove('amb'); vizSetColors(null); return; }
+      if (!P) { AMB.cols = null; $('idle').classList.remove('amb'); return; }
       if (AMB.cols && !reduceMotion) { AMB.from = AMB.cols; AMB.mixT0 = performance.now(); }
-      AMB.cols = P; $('idle').classList.add('amb'); vizSetColors(P);
+      AMB.cols = P; $('idle').classList.add('amb');
       if (reduceMotion || !AMB.raf) ambDraw();
     });
   }
   window.addEventListener('resize', function () { if (idleShown) { ambSize(); ambDraw(); } });
-  /* ---------- Display: bars under the album art ----------
-     Four looks, picked in Settings: spectrum bars (the default), a hi-fi LED meter, the whole song as a waveform,
-     or the plain line. Spotify doesn't let the browser hear the music, so the bars move in a music-like way rather
-     than to the actual sound; how far they've filled in is where you are in the song. They take the main album
-     colour that's painting the background, a few shades lighter. */
-  var VIZ = { cv: $('iViz'), ctx: null, w: 0, h: 0, dpr: 1, mode: ls.get('viz', 'spectrum'), col: null, tgt: null, lastT: 0,
-              energy: 1, peaks: [], peakT: [], wave: null, waveKey: '', bars: [] };
-  VIZ.ctx = VIZ.cv.getContext('2d');
-  var VIZ_MODES = [['spectrum', 'Spectrum bars'], ['led', 'Hi-fi LED'], ['wave', 'Waveform'], ['line', 'Simple line']];
-  var VIZ_CREAM = [241, 240, 236];
-  function vizOn() { return VIZ.mode !== 'line'; }
-  function vizRand(seed) {   // the same numbers every time for the same seed
-    return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  }
-  (function () {   // each bar gets its own wobble: two slow swings at different speeds
-    var r = vizRand(7);
-    for (var i = 0; i < 100; i++) VIZ.bars.push({ r: r(), f1: 2.4 + r() * 3.6, f2: 5 + r() * 6, p1: r() * 6.3, p2: r() * 6.3 });
-  })();
-  function renderVizSeg() {
-    renderSeg('vizSeg', VIZ_MODES, VIZ.mode, function (v) {
-      VIZ.mode = v; ls.set('viz', v); renderVizSeg();
-      $('idle').classList.toggle('viz', vizOn());
-      if (idleShown) { layoutIdle(); vizDraw(performance.now()); }
-    });
-  }
-  // the background's main colour, in a lighter shade of the same hue so the bars sit in the room and still read
-  function vizTarget(P) {
-    var best = null;
-    if (P) P.lights.forEach(function (c) { var q = rgb2hsl(c); if (!best || (best[1] < 0.12 && q[1] > best[1])) best = q; });
-    if (!best || best[1] < 0.12) return { a: VIZ_CREAM.slice(), b: [255, 255, 255] };   // a black-and-white cover: plain cream
-    var s = clamp(best[1], 0.25, 0.6);
-    return { a: hsl2rgb(best[0], s, 0.74), b: hsl2rgb(best[0], s * 0.85, 0.87) };
-  }
-  function vizSetColors(P) { VIZ.tgt = vizTarget(P); if (!VIZ.col) VIZ.col = { a: VIZ.tgt.a.slice(), b: VIZ.tgt.b.slice() }; }
-  function vizSize(w, h) {
-    var d = Math.min(2, window.devicePixelRatio || 1);
-    VIZ.dpr = d; VIZ.w = Math.round(w * d); VIZ.h = Math.round(h * d);
-    if (VIZ.cv.width !== VIZ.w || VIZ.cv.height !== VIZ.h) { VIZ.cv.width = VIZ.w; VIZ.cv.height = VIZ.h; }
-  }
-  function vizWave(key) {   // a song-shaped outline (quiet intro, louder middle, a fade), its own for every song
-    if (VIZ.waveKey === key && VIZ.wave) return VIZ.wave;
-    var h = 0; for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
-    var r = vizRand(h), a = 6 + r() * 5, b = 17 + r() * 10, ph = r() * 6, out = [];
-    for (var k = 0; k < 100; k++) {
-      var x = k / 99, shape = Math.min(1, x * 6) * Math.min(1, (1 - x) * 5) * (0.55 + 0.25 * Math.sin(x * a + ph) + 0.2 * Math.sin(x * b + 1));
-      out.push((0.25 + 0.75 * Math.max(0.1, shape)) * (0.75 + 0.25 * r()));
-    }
-    VIZ.waveKey = key; return (VIZ.wave = out);
-  }
-  function vizRgb(c, a) { return a == null ? 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')' : 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + a + ')'; }
-  function vizMix(c1, c2, k) { return [c1[0] + (c2[0] - c1[0]) * k, c1[1] + (c2[1] - c1[1]) * k, c1[2] + (c2[2] - c1[2]) * k]; }
-  function vizDraw(now) {
-    if (!vizOn() || !idleShown || !VIZ.w) return;
-    var x = VIZ.ctx, W = VIZ.w, H = VIZ.h, d = VIZ.dpr, p = S.pb, t = now / 1000;
-    var dt = VIZ.lastT ? Math.min(0.25, (now - VIZ.lastT) / 1000) : 0; VIZ.lastT = now;
-    if (!VIZ.tgt) vizSetColors(AMB.cols);
-    var k = Math.min(1, dt / 1.2);   // colours glide to a new album's over a few seconds
-    VIZ.col.a = vizMix(VIZ.col.a, VIZ.tgt.a, k); VIZ.col.b = vizMix(VIZ.col.b, VIZ.tgt.b, k);
-    var target = p && p.playing ? 1 : 0.1; VIZ.energy += (target - VIZ.energy) * Math.min(1, dt * 3);   // paused: the bars settle down
-    if (reduceMotion) { t = 0; VIZ.energy = p && p.playing ? 0.75 : 0.1; }
-    var f = p && p.duration ? clamp(curProgress() / p.duration, 0, 1) : 0, A = vizRgb(VIZ.col.a), Bc = vizRgb(VIZ.col.b);
-    var dim = vizRgb(VIZ_CREAM, 0.22), i, b, lv;
-    x.clearRect(0, 0, W, H);
-    if (VIZ.mode === 'spectrum') {
-      var N = 48, gap = Math.max(2 * d, W * 0.0075), bw = (W - gap * (N - 1)) / N;
-      for (i = 0; i < N; i++) {
-        b = VIZ.bars[i]; var xi = i / (N - 1);
-        var env = (0.35 + 0.65 * Math.exp(-Math.pow((xi - 0.22) / 0.38, 2))) * (0.7 + 0.3 * b.r);
-        lv = 0.28 + 0.67 * clamp(0.5 + 0.3 * Math.sin(t * b.f1 + b.p1) + 0.2 * Math.sin(t * b.f2 + b.p2), 0, 1);
-        var bh = Math.max(2 * d, H * env * (0.06 + 0.94 * lv * VIZ.energy));
-        x.fillStyle = xi <= f ? A : dim;
-        x.fillRect(Math.round(i * (bw + gap)), Math.round(H - bh), Math.max(1, Math.round(bw)), Math.round(bh));
-      }
-    } else if (VIZ.mode === 'led') {
-      var C = 24, SEG = 10, cg = Math.max(3 * d, W * 0.0115), cw = (W - cg * (C - 1)) / C, sh = H / SEG, lit = sh * 0.62;
-      for (i = 0; i < C; i++) {
-        b = VIZ.bars[i]; var cx = Math.round(i * (cw + cg)), played = i / (C - 1) <= f;
-        lv = 0.2 + 0.75 * clamp(0.5 + 0.3 * Math.sin(t * b.f1 * 0.8 + b.p1) + 0.2 * Math.sin(t * b.f2 * 0.8 + b.p2), 0, 1) * (0.75 + 0.25 * b.r);
-        var segs = Math.max(1, Math.round(lv * VIZ.energy * SEG));
-        if (segs >= (VIZ.peaks[i] || 0)) { VIZ.peaks[i] = segs; VIZ.peakT[i] = now; }
-        else if (now - VIZ.peakT[i] > 450) { VIZ.peaks[i]--; VIZ.peakT[i] = now - 450 + 110; }   // the peak hangs, then drops a segment at a time
-        for (var s = 0; s < SEG; s++) {
-          var y = Math.round(H - (s + 1) * sh + (sh - lit));
-          if (s < segs) x.fillStyle = played ? vizRgb(vizMix(VIZ.col.a, VIZ.col.b, s / (SEG - 1))) : vizRgb(VIZ_CREAM, 0.26);
-          else if (s === VIZ.peaks[i] && s > 0) x.fillStyle = played ? Bc : vizRgb(VIZ_CREAM, 0.3);
-          else x.fillStyle = vizRgb(VIZ_CREAM, 0.07);
-          x.fillRect(cx, y, Math.max(1, Math.round(cw)), Math.max(1, Math.round(lit)));
-        }
-      }
-    } else {   // waveform: the whole song, only the bars where you are breathe
-      var M = 100, wv = vizWave((p && p.trackUri) || 'crate'), ww = W / M, bw2 = Math.max(1, Math.round(ww * 0.5)), at = Math.round(f * (M - 1));
-      for (i = 0; i < M; i++) {
-        var sc = 1;
-        if (Math.abs(i - at) <= 3) sc = 1 + VIZ.energy * (0.23 * Math.sin(t * 5.7 + i * 1.3) - 0.05);
-        var hh = Math.max(2 * d, H * wv[i] * sc);
-        x.fillStyle = i === at ? Bc : i < at ? A : dim;
-        x.fillRect(Math.round(i * ww + (ww - bw2) / 2), Math.round((H - hh) / 2), bw2, Math.round(hh));
-      }
-    }
-  }
-  $('idle').classList.toggle('viz', vizOn());
-  renderVizSeg();
 
   /* =====================================================================
      Volume
